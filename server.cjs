@@ -7,6 +7,7 @@ const express = require('express');
 const { pool, emTransacao } = require('./db.cjs');
 const multer = require('multer');
 const sharp = require('sharp');
+const driveFotos = require('./googleDrive.cjs');
 
 const { ADMIN_USER, ADMIN_PASSWORD, SESSION_SECRET } = process.env;
 if (!ADMIN_USER || !ADMIN_PASSWORD || !SESSION_SECRET) {
@@ -21,6 +22,26 @@ const UPLOADS_DIR = path.resolve(__dirname, process.env.UPLOADS_DIR || 'uploads'
 const MEMBER_UPLOADS_DIR = path.join(UPLOADS_DIR, 'membros');
 
 app.use(express.json());
+
+let verificacaoBancoVercel;
+app.use('/api', async (req, res, next) => {
+    if (!process.env.VERCEL) return next();
+    if (!verificacaoBancoVercel) {
+        verificacaoBancoVercel = pool.query('SELECT id FROM eventos_api LIMIT 1')
+            .then(() => undefined)
+            .catch((err) => {
+                verificacaoBancoVercel = null;
+                throw err;
+            });
+    }
+    try {
+        await verificacaoBancoVercel;
+        return next();
+    } catch (err) {
+        console.error('PostgreSQL indisponível ou esquema ausente:', err.code || err.name);
+        return res.status(503).json({ error: 'Banco de dados indisponível ou esquema ausente.' });
+    }
+});
 
 const uploadFotoMembro = multer({
     storage: multer.memoryStorage(),
@@ -197,11 +218,30 @@ async function armazenarFotoMembro(arquivo) {
         throw erroHttp(400, 'Não foi possível processar a imagem enviada.');
     }
 
-    await fs.mkdir(MEMBER_UPLOADS_DIR, { recursive: true });
     const nomeArquivo = `${crypto.randomUUID()}.webp`;
+    const driveSolicitado = Boolean(
+        process.env.VERCEL ||
+        process.env.GOOGLE_CLIENT_ID ||
+        process.env.GOOGLE_CLIENT_SECRET ||
+        process.env.GOOGLE_REFRESH_TOKEN ||
+        process.env.GOOGLE_DRIVE_FOLDER_ID
+    );
+    if (driveSolicitado) {
+        const fileId = await driveFotos.enviarFoto(buffer, nomeArquivo);
+        return { url: `/api/imagens/membros/${fileId}` };
+    }
+
+    await fs.mkdir(MEMBER_UPLOADS_DIR, { recursive: true });
     const caminho = path.join(MEMBER_UPLOADS_DIR, nomeArquivo);
     await fs.writeFile(caminho, buffer, { flag: 'wx' });
     return { url: `/uploads/membros/${nomeArquivo}` };
+}
+
+function idDriveDeFotoMembro(url) {
+    const prefixo = '/api/imagens/membros/';
+    if (typeof url !== 'string' || !url.startsWith(prefixo)) return null;
+    const fileId = url.slice(prefixo.length);
+    return /^[\da-z_-]+$/i.test(fileId) ? fileId : null;
 }
 
 function caminhoDeFotoMembro(url) {
@@ -215,14 +255,24 @@ function caminhoDeFotoMembro(url) {
 }
 
 async function limparFotoMembroSeSemUso(url) {
+    const fileId = idDriveDeFotoMembro(url);
     const caminho = caminhoDeFotoMembro(url);
-    if (!caminho) return false;
+    if (!fileId && !caminho) return false;
 
     const referencias = await pool.query(
         'SELECT COUNT(*)::integer AS total FROM membros WHERE foto_url = $1',
         [url]
     );
     if (referencias.rows[0].total > 0) return false;
+
+    if (fileId) {
+        try {
+            await driveFotos.excluirFoto(fileId);
+        } catch (erro) {
+            if (erro.code !== 404 && erro.response?.status !== 404) throw erro;
+        }
+        return true;
+    }
 
     try {
         await fs.unlink(caminho);
@@ -317,6 +367,34 @@ async function listar(res, sql, params = []) {
 }
 app.get('/api/eventos', (req, res) => listar(res, 'SELECT * FROM eventos_api ORDER BY data ASC, id ASC'));
 app.get('/api/membros', (req, res) => listar(res, `SELECT ${COLUNAS_MEMBRO}, m.ativo FROM membros m ORDER BY m.nome ASC, m.id ASC`));
+app.get('/api/imagens/membros/:fileId', async (req, res) => {
+    const fileId = idDriveDeFotoMembro(`/api/imagens/membros/${req.params.fileId}`);
+    if (!fileId) return res.status(404).end();
+
+    try {
+        const url = `/api/imagens/membros/${fileId}`;
+        const referencia = await pool.query(
+            'SELECT 1 FROM membros WHERE foto_url = $1 LIMIT 1',
+            [url]
+        );
+        if (!referencia.rowCount) return res.status(404).end();
+
+        const imagem = await driveFotos.transmitirFoto(fileId);
+        res.setHeader('Content-Type', 'image/webp');
+        res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        imagem.on('error', (erro) => {
+            console.error('Falha ao transmitir imagem do Google Drive:', erro.code || erro.name);
+            if (!res.headersSent) res.status(502).end();
+            else res.destroy();
+        });
+        imagem.pipe(res);
+    } catch (err) {
+        if (err.code === 404 || err.response?.status === 404) return res.status(404).end();
+        console.error('Falha ao obter imagem do Google Drive:', err.code || err.name);
+        return res.status(502).json({ error: 'Não foi possível carregar a imagem.' });
+    }
+});
 app.post('/api/membros', exigirAdmin, receberFotoMembro, async (req, res) => {
     const membro = lerCorpoMembro(req.body);
     if (membro.erro) return res.status(400).json({ error: membro.erro });
@@ -586,4 +664,5 @@ async function iniciar() {
         process.exitCode=1;
     }
 }
-iniciar();
+module.exports = app;
+if (require.main === module) iniciar();

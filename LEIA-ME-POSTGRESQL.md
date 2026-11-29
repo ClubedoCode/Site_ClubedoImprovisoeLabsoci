@@ -18,8 +18,8 @@ erDiagram
 
 - Oito tabelas, uma view `eventos_api` para manter o formato de resposta React. `proj` e `categoria` são códigos de domínio, não IDs artificiais. `categoria` é opcional. Códigos da UI: `apresentacao`, `oficina`, `terca`, `Ensaio`; projetos `cdi`, `lab`, `-`.
 - Datas DATE e horas TIME(0); datas serializadas pela view no formato YYYY-MM-DD. Booleanos PostgreSQL são compatíveis com os tipos do frontend. Entrada TEXT porque a UI admite texto livre, e matrícula TEXT porque é identificador. Não foi adicionada classificação indicativa, ausente do schema atual.
-- A capa é opcional e referencia `imagens.id`; URL única permite compartilhar imagem entre capa e galeria. `membros.foto_url` continua armazenando a referência existente, inclusive nomes de arquivo; não se migram imagens binárias. `evento_tag` permite várias tags por evento. Excluir eventos remove seus vínculos. A API de membros avisa antes de remover um membro vinculado e, após confirmação, exclui apenas os vínculos do membro; os eventos permanecem.
-- O CRUD administrativo de membros e o upload de fotos foram integrados. Fotos enviadas são validadas, convertidas para WebP e gravadas em `UPLOADS_DIR` (padrão `uploads/membros`); o banco guarda o caminho. Configure armazenamento persistente para essa pasta em produção. A matrícula não é retornada nas APIs públicas. O usuário local do Docker é proprietário/superusuário do cluster: antes de produção, criar papel de aplicação separado com privilégios mínimos, configurar TLS e backups. Não usar as senhas de exemplo em produção.
+- A capa é opcional e referencia `imagens.id`; URL única permite compartilhar imagem entre capa e galeria. `membros.foto_url` mantém referências existentes e guarda a rota do backend para novas fotos do Drive; fotos locais existentes podem ser transferidas pelo script de migração. `evento_tag` permite várias tags por evento. Excluir eventos remove seus vínculos. A API de membros avisa antes de remover um membro vinculado e, após confirmação, exclui apenas os vínculos do membro; os eventos permanecem.
+- O CRUD administrativo de membros valida e converte as fotos enviadas para WebP. Na Vercel, elas são armazenadas em uma pasta privada do Google Drive; o backend transmite as imagens aos visitantes sem tornar os arquivos públicos no Drive. Localmente, sem credenciais do Drive, o comportamento anterior de armazenamento em `UPLOADS_DIR` é mantido. A matrícula não é retornada nas APIs públicas. O usuário local do Docker é proprietário/superusuário do cluster: antes de produção, criar papel de aplicação separado com privilégios mínimos, configurar TLS e backups. Não usar as senhas de exemplo em produção.
 
 ## 1. Preparação (PowerShell, na raiz do projeto)
 
@@ -87,7 +87,7 @@ O lote verifica destino vazio, contagens e diferenças de conteúdo bidirecionai
 
 ## 5. Integração Node.js
 
-O backend usa PostgreSQL e o CRUD de membros também suporta upload local de imagens. Configure as variáveis PostgreSQL, `UPLOADS_DIR`, credenciais de administrador e `SESSION_SECRET` no `.env`:
+O backend usa PostgreSQL e requer Node.js 22 ou mais recente. Configure as variáveis PostgreSQL, credenciais de administrador e `SESSION_SECRET` no `.env`. Sem configuração de Drive, uploads locais usam `UPLOADS_DIR`:
 
 ```powershell
 npm install
@@ -95,7 +95,27 @@ npm run build
 npm start
 ```
 
-O servidor exige schema pronto e mantém os contratos de login, logout, sessão e eventos/membros/galeria/tags. A porta padrão é 3000. Para desenvolvimento do React, opcionalmente execute `npm run dev` em outro terminal (proxy `/api` já existente). Os uploads em disco exigem um volume persistente; não use o disco efêmero de uma plataforma serverless.
+O servidor exige schema pronto e mantém os contratos de login, logout, sessão e eventos/membros/galeria/tags. A porta padrão é 3000. Para desenvolvimento do React, opcionalmente execute `npm run dev` em outro terminal (proxy `/api` já existente). Sem Drive, os uploads locais exigem armazenamento persistente; não use o disco efêmero de uma plataforma serverless.
+
+### Neon e backend na Vercel
+
+Para conectar o backend a um Neon provisionado pela integração da Vercel, configure `NEON_DATABASE_URL` (com o prefixo `NEON`), `NEON_URL` ou `DATABASE_URL` nas variáveis do projeto. `db.cjs` prioriza `NEON_DATABASE_URL`, usa TLS com validação de certificado e mantém as variáveis `PG*` para o PostgreSQL local. Use a URL pooled recomendada pelo Neon para as requisições da aplicação.
+
+A migração `database/migrations/001_schema.sql` deve ser aplicada uma única vez no banco Neon vazio, usando `psql` com a conexão direta/unpooled. O Query editor do Neon pode rejeitar o arquivo inteiro por conter vários comandos. Aplicar o schema não importa os dados locais.
+
+O frontend continua sendo o build estático do Vite. A Function `api/[...path].js` encaminha `/api/*` para o Express (`server.cjs`), incluindo a rota proxy de imagens; mantenha o framework Vercel como **Vite** para publicar o frontend e a Function juntos. Configure as variáveis de banco, admin, sessão e Drive no ambiente Vercel **Production** e **Preview** e faça deploy. Consulte também a documentação de [Vercel Functions para Node.js](https://vercel.com/docs/functions/runtimes/node-js).
+
+### Uploads privados no Google Drive
+
+Os arquivos permanecem privados no Meu Drive. O site os exibe por uma rota pública do backend, limitada às imagens ainda referenciadas por membros no banco; portanto, visitantes podem ver essas fotos, mas não recebem acesso direto ao Drive.
+
+1. No [Google Cloud Console](https://console.cloud.google.com/), crie ou selecione um projeto e ative **Google Drive API**.
+2. Configure a tela de consentimento OAuth como **External**, informe os dados exigidos pelo Google e crie um cliente OAuth do tipo **Web application**. Adicione exatamente `http://localhost:3333/oauth2callback` como URI de redirecionamento autorizado. Se o app ficar em modo **Testing**, adicione sua própria conta em **Test users**.
+3. Copie o Client ID e o Client Secret para o `.env` local (`GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`). Não os envie pelo chat nem os adicione ao Git.
+4. Execute `node scripts/autorizar-google-drive.cjs`. Abra o endereço exibido, entre na conta dona do Meu Drive e autorize o acesso. O script cria a pasta privada `Site` (ou renomeia a pasta de app já configurada no `.env`) e imprime `GOOGLE_REFRESH_TOKEN` e `GOOGLE_DRIVE_FOLDER_ID` no terminal.
+5. Cadastre essas duas variáveis, junto com Client ID e Client Secret, no ambiente onde o backend Express roda (por exemplo, variáveis **Production** e **Preview** da Vercel se ele estiver configurado como Function). Trate todas como segredos, não conceda permissões “qualquer pessoa com o link” à pasta e faça um novo deploy.
+
+O aplicativo pede somente o escopo `drive.file`, limitado aos arquivos criados por ele. Se a tela OAuth estiver em modo **Testing**, o Google pode expirar o refresh token após 7 dias; para uso contínuo, publique o consentimento em **Production** e conclua as verificações que o Google Console solicitar. Guarde o ID da pasta no `.env` local para reutilizá-la. Para configurar a pasta app existente como `Site`, execute `node scripts/configurar-pasta-google-drive.cjs`; para transferir fotos locais de membros e atualizar as referências no banco, execute `node scripts/migrar-fotos-membros-drive.cjs`. O script de migração mantém os arquivos locais como cópia e processa apenas URLs `/uploads/membros/<uuid>.webp`. Verifique se o `.env` aponta para o banco correto antes de executá-lo. Depois de alterar `.env`, reinicie o servidor local: as variáveis são lidas na inicialização.
 
 ## 6. Testar (outro terminal; ambiente local apenas)
 
