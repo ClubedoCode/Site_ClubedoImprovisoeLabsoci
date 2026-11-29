@@ -8,6 +8,7 @@ const marker = `CDI_TESTE_PG_${Date.now()}_${process.pid}`;
 const url = `/images/${marker}.jpg`;
 let cookie = '';
 let id;
+let memberId;
 let criouImagem = false;
 async function req(route, method='GET', body, auth=true) {
     const r = await fetch(`${base}${route}`, {
@@ -24,11 +25,24 @@ async function main() {
     const membros=expectStatus(await req('/membros'),200);
     assert.ok(membros.length,'Migre os membros primeiro');
     assert.ok(membros.every(m=>!Object.hasOwn(m,'matricula')),'Matrícula exposta');
-    const membro=membros[0].id;
-    const original={nome:marker,data:'2026-12-01',hora:'18:00:00',local:'Teste local',proj:'cdi',categoria:'oficina',concluido:false,entrada:'Gratuita',capa_url:url,imagens:[url],membros:[membro],tags:['tag-A','tag-B']};
-    expectStatus(await req('/eventos','POST',original,false),401);
+    expectStatus(await req('/membros','POST',{nome:marker+'_MEMBRO',funcao:'Teste'},false),401);
     expectStatus(await req('/login','POST',{usuario:process.env.ADMIN_USER,senha:process.env.ADMIN_PASSWORD}),200);
     assert.ok(cookie);
+    const membroCriado=expectStatus(await req('/membros','POST',{
+        nome:marker+'_MEMBRO',funcao:'Teste',ativo:true,
+    }),201);
+    memberId=membroCriado.id;
+    assert.equal(membroCriado.nome,marker+'_MEMBRO');
+    assert.equal(membroCriado.ativo,true);
+    const membroEditado=expectStatus(await req(`/membro/${memberId}`,'PUT',{
+        nome:marker+'_MEMBRO_EDITADO',funcao:'Coordenação',ativo:true,
+    }),200);
+    assert.equal(membroEditado.funcao,'Coordenação');
+    expectStatus(await req(`/membro/${memberId}`,'PUT',{
+        nome:'   ',funcao:'Teste',ativo:true,
+    }),400);
+    const original={nome:marker,data:'2026-12-01',hora:'18:00:00',local:'Teste local',proj:'cdi',categoria:'oficina',concluido:false,entrada:'Gratuita',capa_url:url,imagens:[url],membros:[memberId],tags:['tag-A','tag-B']};
+    expectStatus(await req('/eventos','POST',original,false),401);
     const criado=expectStatus(await req('/eventos','POST',original),201);
     id=criado.id; criouImagem=true;
     assert.equal(criado.data,'2026-12-01'); assert.equal(criado.hora,'18:00:00'); assert.equal(criado.capa_url,url);
@@ -36,7 +50,7 @@ async function main() {
     const tags=expectStatus(await req(`/evento/${id}/tags`),200);
     assert.deepEqual(tags.map(t=>t.tag).sort(),['tag-A','tag-B']);
     const equipe=expectStatus(await req(`/evento/${id}/membros`),200);
-    assert.equal(equipe.length,1); assert.equal(equipe[0].id,membro);
+    assert.equal(equipe.length,1); assert.equal(equipe[0].id,memberId);
     assert.ok(!Object.hasOwn(equipe[0],'matricula'));
     assert.equal(expectStatus(await req(`/evento/${id}/imagens`),200)[0].url,url);
     const imagem=await pool.query('SELECT count(*)::int AS n FROM imagens WHERE url=$1',[url]);
@@ -46,7 +60,7 @@ async function main() {
     expectStatus(await req(`/evento/${id}`,'PUT',{...original,nome:marker+'_INVALIDO',membros:[ausente]}),400);
     assert.equal(expectStatus(await req(`/evento/${id}`),200).nome,marker,'Rollback de edição falhou');
     assert.deepEqual(expectStatus(await req(`/evento/${id}/tags`),200).map(t=>t.tag).sort(),['tag-A','tag-B']);
-    assert.equal(expectStatus(await req(`/evento/${id}/membros`),200)[0].id,membro);
+    assert.equal(expectStatus(await req(`/evento/${id}/membros`),200)[0].id,memberId);
     expectStatus(await req('/eventos','POST',{...original,nome:marker+'_DATA_INVALIDA',data:'2026-02-30'}),400);
     expectStatus(await req('/eventos','POST',{...original,nome:marker+'_MEMBRO_INVALIDO',membros:[ausente]}),400);
     const inval=await pool.query('SELECT count(*)::int AS n FROM eventos WHERE nome IN ($1,$2)',[marker+'_DATA_INVALIDA',marker+'_MEMBRO_INVALIDO']);
@@ -54,6 +68,13 @@ async function main() {
     const editado=expectStatus(await req(`/evento/${id}`,'PUT',{...original,nome:marker+'_EDITADO',concluido:true,tags:['nova']}),200);
     assert.equal(editado.concluido,true);
     assert.deepEqual(expectStatus(await req(`/evento/${id}/tags`),200).map(t=>t.tag),['nova']);
+    const avisoRemocao=await req(`/membro/${memberId}`,'DELETE');
+    expectStatus(avisoRemocao,409);
+    assert.equal(avisoRemocao.json.vinculos,1);
+    expectStatus(await req(`/membro/${memberId}?forcar=1`,'DELETE'),200);
+    memberId=undefined;
+    assert.equal(expectStatus(await req(`/evento/${id}`),200).id,id,'A remoção do membro também removeu o evento');
+    assert.deepEqual(expectStatus(await req(`/evento/${id}/membros`),200),[]);
     expectStatus(await req(`/evento/${id}`,'DELETE'),200);
     expectStatus(await req(`/evento/${id}`),404);
     for(const suffix of ['membros','imagens','tags']) assert.deepEqual(expectStatus(await req(`/evento/${id}/${suffix}`),200),[]);
@@ -66,6 +87,8 @@ main().catch(err=>{console.error(err.message);process.exitCode=1;}).finally(asyn
     try {
         // Somente registros marcados por esta execução; não remove dados reais.
         await pool.query('DELETE FROM eventos WHERE nome IN ($1,$2,$3,$4,$5)',[marker,marker+'_EDITADO',marker+'_INVALIDO',marker+'_DATA_INVALIDA',marker+'_MEMBRO_INVALIDO']);
+        await pool.query('DELETE FROM evento_membro WHERE membro_id IN (SELECT id FROM membros WHERE nome IN ($1,$2))',[marker+'_MEMBRO',marker+'_MEMBRO_EDITADO']);
+        await pool.query('DELETE FROM membros WHERE nome IN ($1,$2)',[marker+'_MEMBRO',marker+'_MEMBRO_EDITADO']);
         if(criouImagem) await pool.query(`DELETE FROM imagens i WHERE url=$1 AND NOT EXISTS(SELECT 1 FROM eventos e WHERE e.capa_id=i.id) AND NOT EXISTS(SELECT 1 FROM evento_imagem ei WHERE ei.imagem_id=i.id)`,[url]);
     } catch(err){console.error('Falha na limpeza dos dados de teste:',err.code||err.name);process.exitCode=1;}
     await pool.end();

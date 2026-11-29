@@ -18,8 +18,8 @@ erDiagram
 
 - Oito tabelas, uma view `eventos_api` para manter o formato de resposta React. `proj` e `categoria` são códigos de domínio, não IDs artificiais. `categoria` é opcional. Códigos da UI: `apresentacao`, `oficina`, `terca`, `Ensaio`; projetos `cdi`, `lab`, `-`.
 - Datas DATE e horas TIME(0); datas serializadas pela view no formato YYYY-MM-DD. Booleanos PostgreSQL são compatíveis com os tipos do frontend. Entrada TEXT porque a UI admite texto livre, e matrícula TEXT porque é identificador. Não foi adicionada classificação indicativa, ausente do schema atual.
-- A capa é opcional e referencia `imagens.id`; URL única permite compartilhar imagem entre capa e galeria. `membros.foto_url` continua armazenando a referência existente, inclusive nomes de arquivo; não se migram imagens binárias. `evento_tag` permite várias tags por evento. Excluir eventos remove seus vínculos; excluir membros/imagens ainda vinculados é proibido; desativar membro preserva o histórico. Não se elimina automaticamente arquivo físico ou imagem sem vínculos: definir política de uploads com a equipe.
-- Preserva as APIs atuais e a autenticação por cookie. Não implementa CRUD de membros nem upload de arquivos, atividades compartilhadas com o integrante responsável por esses endpoints. A matrícula não é retornada nas APIs públicas. O usuário local do Docker é proprietário/superusuário do cluster: antes de produção, criar papel de aplicação separado com privilégios mínimos, configurar TLS e backups. Não usar as senhas de exemplo em produção.
+- A capa é opcional e referencia `imagens.id`; URL única permite compartilhar imagem entre capa e galeria. `membros.foto_url` continua armazenando a referência existente, inclusive nomes de arquivo; não se migram imagens binárias. `evento_tag` permite várias tags por evento. Excluir eventos remove seus vínculos. A API de membros avisa antes de remover um membro vinculado e, após confirmação, exclui apenas os vínculos do membro; os eventos permanecem.
+- O CRUD administrativo de membros e o upload de fotos foram integrados. Fotos enviadas são validadas, convertidas para WebP e gravadas em `UPLOADS_DIR` (padrão `uploads/membros`); o banco guarda o caminho. Configure armazenamento persistente para essa pasta em produção. A matrícula não é retornada nas APIs públicas. O usuário local do Docker é proprietário/superusuário do cluster: antes de produção, criar papel de aplicação separado com privilégios mínimos, configurar TLS e backups. Não usar as senhas de exemplo em produção.
 
 ## 1. Preparação (PowerShell, na raiz do projeto)
 
@@ -87,16 +87,15 @@ O lote verifica destino vazio, contagens e diferenças de conteúdo bidirecionai
 
 ## 5. Integração Node.js
 
-O overlay contém `server.cjs` e `db.cjs` migrados. Execute na raiz do projeto, depois de copiar os arquivos e configurar o .env:
+O backend usa PostgreSQL e o CRUD de membros também suporta upload local de imagens. Configure as variáveis PostgreSQL, `UPLOADS_DIR`, credenciais de administrador e `SESSION_SECRET` no `.env`:
 
 ```powershell
-npm install pg
-npm pkg set scripts.start="node server.cjs"
+npm install
 npm run build
 npm start
 ```
 
-`npm install pg` atualiza package.json e package-lock.json para versionamento reprodutível. Não foi gerado lockfile fictício neste pacote. Quando não houver outro código dependente de sqlite3, remova a dependência com `npm uninstall sqlite3` (não apaga o arquivo de banco). O servidor exige schema pronto e mantém os contratos de login, logout, sessão e eventos/membros/galeria/tags. A porta é 3000. Para desenvolvimento do React, opcionalmente `npm run dev` em outro terminal (proxy /api já existente).
+O servidor exige schema pronto e mantém os contratos de login, logout, sessão e eventos/membros/galeria/tags. A porta padrão é 3000. Para desenvolvimento do React, opcionalmente execute `npm run dev` em outro terminal (proxy `/api` já existente). Os uploads em disco exigem um volume persistente; não use o disco efêmero de uma plataforma serverless.
 
 ## 6. Testar (outro terminal; ambiente local apenas)
 
@@ -104,7 +103,7 @@ npm start
 node database/scripts/test_api.cjs
 ```
 
-Teste automático da API: autorização, login, CRUD, formato data/hora, duas tags, relacionamento de membro, capa e galeria compartilhando imagem, ausência de matrícula nas APIs públicas, rollback de edição inválida, rejeição de datas e membros inexistentes, exclusão em cascata, logout. Cria registros temporários com marcador único e tenta limpá-los ao final; sequências podem avançar. Execute apenas em desenvolvimento, não em produção. Se algum teste falhar, compartilhe a mensagem e não considere a etapa aprovada.
+Teste automático da API: autorização, login, CRUD de eventos, formato data/hora, tags, relacionamento de membro, capa/galeria, privacidade, rollback, exclusão em cascata e logout. A execução cria registros temporários; execute apenas em desenvolvimento, nunca em produção.
 
 Depois, valide no navegador: Início, Eventos, Sobre, detalhe, login admin, cadastrar evento, editar capa, incluir duas tags, selecionar membro, excluir evento temporário. Não use dados reais como teste de escrita.
 
@@ -112,11 +111,11 @@ Depois, valide no navegador: Início, Eventos, Sobre, detalhe, login admin, cada
 
 O novo `.gitignore` ignora SQLite, dados gerados em `database/private`, .env e backups. Ignorar não retira arquivos já rastreados: depois de fazer backup, `git rm --cached -- database.db` retira o banco do próximo commit sem apagá-lo do disco. Confirme com `git status --short`. Se o histórico já contém dados pessoais, tratar com os responsáveis pelo repositório, sem reescrever histórico unilateralmente.
 
-Antes de produção, definir hospedagem, papel de aplicação de mínimo privilégio, TLS e política de backup/restauração, armazenamento persistente das imagens, CRUD de membros/upload com colegas, categorias adicionais e data real do evento 58. Guardar a matrícula internamente é autorização de migração, não de divulgação pública. O sistema atual autentica com variáveis de ambiente.
+Antes de produção, definir hospedagem, papel de aplicação de mínimo privilégio, TLS e política de backup/restauração, armazenamento persistente das imagens, categorias adicionais e data real do evento 58. Guardar a matrícula internamente é autorização de migração, não de divulgação pública. O sistema atual autentica com variáveis de ambiente.
 
 ## 8. Evidência de verificação feita antes da entrega
 
 - Inspeção do ZIP, SQLite em leitura e código atual.
 - Script Python executado com a base original; integridade ok, sem órfãos; hash da origem preservado; contagens confirmadas; SQL de migração preparado.
 - `node --check` nos três arquivos .cjs.
-- O ambiente de preparação não tem servidor PostgreSQL, Docker ou dependências npm do projeto disponíveis. Portanto execução SQL, instalação de pg, build React, testes de API e deploy ainda não foram comprovados. Estes são os próximos gates locais, e não resultados já aprovados.
+- A integração PostgreSQL original requer validação contra um servidor PostgreSQL configurado. O CRUD de membros foi adaptado para as tabelas PostgreSQL; execute os testes de API acima num banco de desenvolvimento antes de produção.
