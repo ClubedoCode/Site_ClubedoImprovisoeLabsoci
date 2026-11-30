@@ -334,18 +334,6 @@
   margin: 8px 0 12px;
 }
 
-.event-location-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--orange);
-  border-bottom: 1px dashed var(--orange);
-  cursor: default;
-}
-
 /* ===== Paginação ===== */
 .pagination {
   display: flex;
@@ -441,5 +429,21 @@
 
   .event-info h3 {
     font-size: 20px;
+  }
+}
+/* Miniatura da capa nos cartões de evento */
+.event-card-cover {
+  flex: 0 0 150px;
+  width: 150px;
+  object-fit: cover;
+  background: #f0f0f0;
+}
+
+@media (max-width: 600px) {
+  .event-card-cover {
+    order: -1;
+    flex: 0 0 100%;
+    width: 100%;
+    height: 160px;
   }
 }

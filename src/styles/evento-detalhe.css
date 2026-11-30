@@ -357,6 +357,133 @@
   padding: 20px 0;
 }
 
+/* ===== Capa do evento ===== */
+.detail-cover {
+  margin: 0;
+  padding: 0 40px 10px;
+}
+
+.detail-cover[hidden] {
+  display: none;
+}
+
+.detail-cover img {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #f0f0f0;
+}
+
+/* ===== Galeria em grade + lightbox ===== */
+.galeria-evento-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.gallery-thumb {
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f0f0f0;
+  aspect-ratio: 4 / 3;
+  cursor: zoom-in;
+}
+
+.gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.gallery-thumb:hover img,
+.gallery-thumb:focus-visible img {
+  transform: scale(1.05);
+}
+
+.gallery-thumb:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.95);
+  padding: 56px 64px;
+}
+
+.lightbox-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.lightbox-close,
+.lightbox-nav {
+  position: absolute;
+  border: 0;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.lightbox-close:hover,
+.lightbox-nav:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.lightbox-close:focus-visible,
+.lightbox-nav:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.lightbox-close {
+  top: 14px;
+  right: 14px;
+}
+
+.lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 34px;
+}
+
+.lightbox-prev {
+  left: 12px;
+}
+
+.lightbox-next {
+  right: 12px;
+}
+
+.lightbox-count {
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+}
+
 /* ===== Responsivo ===== */
 @media (max-width: 900px) {
   .event-detail-grid {
@@ -384,5 +511,19 @@
   .detail-header-card {
     padding-left: 20px;
     padding-right: 20px;
+  }
+}
+@media (max-width: 768px) {
+  .detail-cover {
+    padding: 0 20px 10px;
+  }
+
+  .lightbox {
+    padding: 56px 12px;
+  }
+
+  .lightbox-nav {
+    width: 38px;
+    height: 38px;
   }
 }
