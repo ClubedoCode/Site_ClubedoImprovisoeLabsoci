@@ -12,6 +12,7 @@ import LoginPage from './pages/LoginPage';
 import AdminPage from './pages/AdminPage';
 import AdminMembrosPage from './pages/AdminMembrosPage';
 import SobrePage from './pages/SobrePage';
+import NotFoundPage from './pages/NotFoundPage';
 import './styles/global.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="admin" element={<AdminPage />} />
               <Route path="admin/membros" element={<AdminMembrosPage />} />
               <Route path="admin/login" element={<LoginPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
         </AdminProvider>

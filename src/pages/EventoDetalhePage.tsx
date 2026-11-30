@@ -8,6 +8,7 @@ import { useAdmin } from '../context/AdminContext';
 import { useTemaFixo } from '../context/TemaContext';
 import { useEventoDetalhe } from '../hooks/useEventoDetalhe';
 import { infoCategoria } from '../utils/eventos';
+import { urlDeImagem } from '../utils/imagens';
 import {
   formatarDataCompleta,
   formatarEntrada,
@@ -39,7 +40,7 @@ export default function EventoDetalhePage() {
   // Enquanto carrega, usa o tema padrão (laranja), como no site original
   useTemaFixo(evento ? temaDoProjeto(evento.proj) : temaClube);
 
-  const capa = evento?.capa_url || CAPA_PADRAO;
+  const capa = evento?.capa_url ? urlDeImagem(evento.capa_url, 'eventos') : CAPA_PADRAO;
 
   return (
     <>
@@ -123,6 +124,18 @@ function DetalheEvento({
           </div>
         </div>
 
+        {evento.capa_url && (
+          <figure className="detail-cover">
+            <img
+              src={urlDeImagem(evento.capa_url, 'eventos')}
+              alt={`Capa do evento ${evento.nome}`}
+              onError={(e) => {
+                e.currentTarget.parentElement?.setAttribute('hidden', '');
+              }}
+            />
+          </figure>
+        )}
+
         <div className="detail-content">
           <div className="info-section">
             <p className="full-description">{descricao}</p>
@@ -164,6 +177,8 @@ function DetalheEvento({
               </div>
             </div>
           )}
+
+          {(concluido || imagens.length > 0) && <GaleriaEvento imagens={imagens} />}
         </div>
       </article>
 
@@ -181,7 +196,6 @@ function DetalheEvento({
           </div>
         )}
 
-        {(concluido || imagens.length > 0) && <GaleriaEvento imagens={imagens} />}
       </aside>
     </main>
   );

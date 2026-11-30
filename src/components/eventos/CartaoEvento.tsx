@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Evento } from '../../types/evento';
 import { formatarHora, formatarMes, parseData } from '../../utils/formatarEvento';
 import { infoCategoria } from '../../utils/eventos';
+import { urlDeImagem } from '../../utils/imagens';
 
 export default function CartaoEvento({ evento }: { evento: Evento }) {
   const data = parseData(evento.data);
@@ -18,6 +19,18 @@ export default function CartaoEvento({ evento }: { evento: Evento }) {
         </div>
         {hora && <div className="hour">{hora}</div>}
       </div>
+
+      {evento.capa_url && (
+        <img
+          className="event-card-cover"
+          src={urlDeImagem(evento.capa_url, 'eventos')}
+          alt=""
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.hidden = true;
+          }}
+        />
+      )}
 
       <div className="event-info">
         <h3>{evento.nome}</h3>
