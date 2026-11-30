@@ -2,6 +2,22 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/api/evento/:id/:resource",
+      "destination": "/api/eventos?__cdi_path=evento/:id/:resource"
+    },
+    {
+      "source": "/api/evento/:id",
+      "destination": "/api/eventos?__cdi_path=evento/:id"
+    },
+    {
+      "source": "/api/membro/:id",
+      "destination": "/api/eventos?__cdi_path=membro/:id"
+    },
+    {
+      "source": "/api/imagens/membros/:fileId",
+      "destination": "/api/eventos?__cdi_path=imagens/membros/:fileId"
+    },
+    {
       "source": "/eventos",
       "destination": "/index.html"
     },
