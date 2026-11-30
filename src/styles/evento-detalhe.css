@@ -30,6 +30,15 @@
   object-position: center;
 }
 
+.detail-main-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 420px;
+  object-fit: cover;
+  object-position: center;
+}
+
 /* ===== Estados de carregamento / erro ===== */
 .detail-status {
   background: #f6f6f6;
@@ -357,25 +366,6 @@
   padding: 20px 0;
 }
 
-/* ===== Capa do evento ===== */
-.detail-cover {
-  margin: 0;
-  padding: 0 40px 10px;
-}
-
-.detail-cover[hidden] {
-  display: none;
-}
-
-.detail-cover img {
-  display: block;
-  width: 100%;
-  max-height: 520px;
-  object-fit: contain;
-  border-radius: 14px;
-  background: #f0f0f0;
-}
-
 /* ===== Galeria em grade + lightbox ===== */
 .galeria-evento-grid {
   display: grid;
@@ -514,10 +504,6 @@
   }
 }
 @media (max-width: 768px) {
-  .detail-cover {
-    padding: 0 20px 10px;
-  }
-
   .lightbox {
     padding: 56px 12px;
   }

@@ -20,6 +20,11 @@ const app = express();
 const port = Number(process.env.PORT) || 3000;
 const UPLOADS_DIR = path.resolve(__dirname, process.env.UPLOADS_DIR || 'uploads');
 const MEMBER_UPLOADS_DIR = path.join(UPLOADS_DIR, 'membros');
+const EVENT_UPLOADS_DIR = path.join(UPLOADS_DIR, 'eventos');
+const IMAGE_UPLOAD_DIRS = {
+    membros: MEMBER_UPLOADS_DIR,
+    eventos: EVENT_UPLOADS_DIR,
+};
 
 app.use(express.json());
 
@@ -43,14 +48,14 @@ app.use('/api', async (req, res, next) => {
     }
 });
 
-const uploadFotoMembro = multer({
+const uploadImagem = multer({
     storage: multer.memoryStorage(),
     limits: {
         fileSize: 5 * 1024 * 1024,
         files: 1,
         fields: 5,
         fieldNameSize: 100,
-        fieldSize: 2048,
+        fieldSize: 256 * 1024,
     },
     fileFilter(req, file, callback) {
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
@@ -61,15 +66,19 @@ const uploadFotoMembro = multer({
     },
 });
 
-function receberFotoMembro(req, res, next) {
-    uploadFotoMembro.single('foto')(req, res, (err) => {
-        if (!err) return next();
-        const status = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE'
-            ? 413
-            : 400;
-        res.status(status).json({ error: err.message });
-    });
+function receberImagem(campo) {
+    return (req, res, next) => {
+        uploadImagem.single(campo)(req, res, (err) => {
+            if (!err) return next();
+            const status = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE'
+                ? 413
+                : 400;
+            res.status(status).json({ error: err.message });
+        });
+    };
 }
+const receberFotoMembro = receberImagem('foto');
+const receberCapaEvento = receberImagem('capa');
 
 // ---------- Sessão de admin ----------
 // O cookie guarda "usuario.expiracao.assinatura". A assinatura (HMAC com o
@@ -172,13 +181,19 @@ const COLUNAS_MEMBRO_ADMIN = 'id, nome, foto_url, funcao, ativo';
 const PROJETOS = new Set(['cdi', 'lab', '-']);
 const CATEGORIAS = new Set(['apresentacao', 'oficina', 'terca', 'Ensaio']);
 
-function falha(res, err) {
+function falha(res, err, aviso) {
     const codigosValidacao = new Set(['22001','22003','22007','22008','22P02','23502','23503','23505','23514']);
     if (codigosValidacao.has(err.code)) {
-        return res.status(400).json({ error: 'Dados inválidos ou relacionamento inexistente.' });
+        return res.status(400).json({
+            error: 'Dados inválidos ou relacionamento inexistente.',
+            ...(aviso ? { aviso } : {}),
+        });
     }
     console.error('Erro na operação PostgreSQL:', err.code || err.name);
-    return res.status(500).json({ error: 'Falha interna ao acessar o banco.' });
+    return res.status(500).json({
+        error: 'Falha interna ao acessar o banco.',
+        ...(aviso ? { aviso } : {}),
+    });
 }
 function idValido(valor) {
     if (typeof valor !== 'number' && (typeof valor !== 'string' || !/^\d+$/.test(valor))) return null;
@@ -192,7 +207,7 @@ function erroHttp(status, mensagem) {
     return erro;
 }
 
-async function armazenarFotoMembro(arquivo) {
+async function armazenarImagem(arquivo, tipo) {
     let buffer;
     let metadata;
     try {
@@ -205,12 +220,15 @@ async function armazenarFotoMembro(arquivo) {
             metadata.width * metadata.height > 25_000_000) {
             throw erroHttp(413, 'A imagem excede o limite de resolução permitido.');
         }
+        const dimensoes = tipo === 'eventos'
+            ? { width: 1600, height: 900 }
+            : { width: 800, height: 800 };
         buffer = await sharp(arquivo.buffer, {
             failOn: 'error',
             limitInputPixels: 25_000_000,
         })
             .rotate()
-            .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true })
+            .resize({ ...dimensoes, fit: 'inside', withoutEnlargement: true })
             .webp({ quality: 82 })
             .toBuffer();
     } catch (erro) {
@@ -227,21 +245,58 @@ async function armazenarFotoMembro(arquivo) {
         process.env.GOOGLE_DRIVE_FOLDER_ID
     );
     if (driveSolicitado) {
-        const fileId = await driveFotos.enviarFoto(buffer, nomeArquivo);
-        return { url: `/api/imagens/membros/${fileId}` };
+        let fileId;
+        try {
+            fileId = await driveFotos.enviarFoto(buffer, nomeArquivo);
+        } catch (erro) {
+            console.error('Falha ao armazenar imagem no Google Drive:', erro.code || erro.name);
+            throw erroHttp(502, 'Não foi possível enviar a imagem para o Google Drive.');
+        }
+        return { url: `/api/imagens/${tipo}/${fileId}`, fileId };
     }
 
-    await fs.mkdir(MEMBER_UPLOADS_DIR, { recursive: true });
-    const caminho = path.join(MEMBER_UPLOADS_DIR, nomeArquivo);
+    const diretorio = IMAGE_UPLOAD_DIRS[tipo];
+    await fs.mkdir(diretorio, { recursive: true });
+    const caminho = path.join(diretorio, nomeArquivo);
     await fs.writeFile(caminho, buffer, { flag: 'wx' });
-    return { url: `/uploads/membros/${nomeArquivo}` };
+    return { url: `/uploads/${tipo}/${nomeArquivo}`, caminho };
 }
 
-function idDriveDeFotoMembro(url) {
-    const prefixo = '/api/imagens/membros/';
+function idDriveDeImagem(url, tipo) {
+    const prefixo = `/api/imagens/${tipo}/`;
     if (typeof url !== 'string' || !url.startsWith(prefixo)) return null;
     const fileId = url.slice(prefixo.length);
     return /^[\da-z_-]+$/i.test(fileId) ? fileId : null;
+}
+
+async function descartarImagemEnviada(imagem) {
+    if (imagem.fileId) {
+        try {
+            await driveFotos.excluirFoto(imagem.fileId);
+        } catch (erro) {
+            if (erro.code !== 404 && erro.response?.status !== 404) throw erro;
+        }
+        return;
+    }
+
+    if (imagem.caminho) {
+        try {
+            await fs.unlink(imagem.caminho);
+        } catch (erro) {
+            if (erro.code !== 'ENOENT') throw erro;
+        }
+    }
+}
+
+async function avisoSeFalharDescarte(imagem) {
+    if (!imagem) return null;
+    try {
+        await descartarImagemEnviada(imagem);
+        return null;
+    } catch (erro) {
+        console.error('Não foi possível remover uma imagem enviada sem uso:', erro.code || erro.name);
+        return 'Não foi possível remover a nova imagem do armazenamento.';
+    }
 }
 
 function caminhoDeFotoMembro(url) {
@@ -255,7 +310,7 @@ function caminhoDeFotoMembro(url) {
 }
 
 async function limparFotoMembroSeSemUso(url) {
-    const fileId = idDriveDeFotoMembro(url);
+    const fileId = idDriveDeImagem(url, 'membros');
     const caminho = caminhoDeFotoMembro(url);
     if (!fileId && !caminho) return false;
 
@@ -367,16 +422,22 @@ async function listar(res, sql, params = []) {
 }
 app.get('/api/eventos', (req, res) => listar(res, 'SELECT * FROM eventos_api ORDER BY data ASC, id ASC'));
 app.get('/api/membros', (req, res) => listar(res, `SELECT ${COLUNAS_MEMBRO}, m.ativo FROM membros m ORDER BY m.nome ASC, m.id ASC`));
-app.get('/api/imagens/membros/:fileId', async (req, res) => {
-    const fileId = idDriveDeFotoMembro(`/api/imagens/membros/${req.params.fileId}`);
+async function transmitirImagemDrive(req, res, tipo) {
+    const fileId = idDriveDeImagem(`/api/imagens/${tipo}/${req.params.fileId}`, tipo);
     if (!fileId) return res.status(404).end();
 
     try {
-        const url = `/api/imagens/membros/${fileId}`;
-        const referencia = await pool.query(
-            'SELECT 1 FROM membros WHERE foto_url = $1 LIMIT 1',
-            [url]
-        );
+        const url = `/api/imagens/${tipo}/${fileId}`;
+        const referencia = tipo === 'membros'
+            ? await pool.query(
+                'SELECT 1 FROM membros WHERE foto_url = $1 LIMIT 1',
+                [url]
+            )
+            : await pool.query(`SELECT 1 FROM imagens i
+                WHERE i.url = $1 AND (
+                    EXISTS (SELECT 1 FROM eventos e WHERE e.capa_id = i.id)
+                    OR EXISTS (SELECT 1 FROM evento_imagem ei WHERE ei.imagem_id = i.id)
+                ) LIMIT 1`, [url]);
         if (!referencia.rowCount) return res.status(404).end();
 
         const imagem = await driveFotos.transmitirFoto(fileId);
@@ -394,7 +455,9 @@ app.get('/api/imagens/membros/:fileId', async (req, res) => {
         console.error('Falha ao obter imagem do Google Drive:', err.code || err.name);
         return res.status(502).json({ error: 'Não foi possível carregar a imagem.' });
     }
-});
+}
+app.get('/api/imagens/membros/:fileId', (req, res) => transmitirImagemDrive(req, res, 'membros'));
+app.get('/api/imagens/eventos/:fileId', (req, res) => transmitirImagemDrive(req, res, 'eventos'));
 app.post('/api/membros', exigirAdmin, receberFotoMembro, async (req, res) => {
     const membro = lerCorpoMembro(req.body);
     if (membro.erro) return res.status(400).json({ error: membro.erro });
@@ -402,7 +465,7 @@ app.post('/api/membros', exigirAdmin, receberFotoMembro, async (req, res) => {
     let fotoNova;
     try {
         if (req.file) {
-            fotoNova = await armazenarFotoMembro(req.file);
+            fotoNova = await armazenarImagem(req.file, 'membros');
             membro.campos[1] = fotoNova.url;
         }
         const { rows } = await pool.query(
@@ -444,7 +507,7 @@ app.put('/api/membro/:id', exigirAdmin, receberFotoMembro, async (req, res) => {
         const fotoAnterior = anteriores[0].foto_url;
 
         if (req.file) {
-            fotoNova = await armazenarFotoMembro(req.file);
+            fotoNova = await armazenarImagem(req.file, 'membros');
             membro.campos[1] = fotoNova.url;
         } else if (['true', '1'].includes(String(req.body.remover_foto))) {
             membro.campos[1] = null;
@@ -600,12 +663,25 @@ app.post('/api/eventos', exigirAdmin, async (req,res) => {
         return res.status(201).json({message:'sucesso',data:criado});
     } catch(err) { return falha(res,err); }
 });
-app.put('/api/evento/:id', exigirAdmin, async (req,res) => {
+app.put('/api/evento/:id', exigirAdmin, receberCapaEvento, async (req,res) => {
     const id=idValido(req.params.id);
     if (!id) return res.status(400).json({error:'ID inválido'});
-    const evento=lerCorpoEvento(req.body);
+    let corpo = req.body;
+    if (typeof corpo?.evento === 'string') {
+        try {
+            corpo = JSON.parse(corpo.evento);
+        } catch {
+            return res.status(400).json({ error: 'Dados do evento inválidos.' });
+        }
+    }
+    const evento=lerCorpoEvento(corpo);
     if (evento.erro) return res.status(400).json({error:evento.erro});
+    let capaNova;
     try {
+        if (req.file) {
+            capaNova = await armazenarImagem(req.file, 'eventos');
+            evento.capa = capaNova.url;
+        }
         const atualizado=await emTransacao(async cliente => {
             // Serializa alterações no mesmo evento e evita a janela de corrida do SQLite antigo.
             const lock=await cliente.query('SELECT id FROM eventos WHERE id=$1 FOR UPDATE',[id]);
@@ -616,9 +692,24 @@ app.put('/api/evento/:id', exigirAdmin, async (req,res) => {
             await salvarRelacoes(cliente,id,evento);
             return consultaEvento(cliente,id);
         });
-        if (!atualizado) return res.status(404).json({message:'Evento não encontrado'});
+        if (!atualizado) {
+            const aviso = await avisoSeFalharDescarte(capaNova);
+            return res.status(404).json({
+                message: 'Evento não encontrado',
+                ...(aviso ? { aviso } : {}),
+            });
+        }
         return res.json({message:'sucesso',data:atualizado});
-    } catch(err) { return falha(res,err); }
+    } catch(err) {
+        const aviso = await avisoSeFalharDescarte(capaNova);
+        if (err.status) {
+            return res.status(err.status).json({
+                error: err.message,
+                ...(aviso ? { aviso } : {}),
+            });
+        }
+        return falha(res, err, aviso);
+    }
 });
 app.delete('/api/evento/:id', exigirAdmin, async (req,res) => {
     const id=idValido(req.params.id);
@@ -637,6 +728,14 @@ app.use('/api', (req, res) => {
 });
 
 app.use('/uploads/membros', express.static(MEMBER_UPLOADS_DIR, {
+    dotfiles: 'deny',
+    index: false,
+    maxAge: '7d',
+    setHeaders(res) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+}));
+app.use('/uploads/eventos', express.static(EVENT_UPLOADS_DIR, {
     dotfiles: 'deny',
     index: false,
     maxAge: '7d',

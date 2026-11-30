@@ -40,19 +40,10 @@ export default function EventoDetalhePage() {
   // Enquanto carrega, usa o tema padrão (laranja), como no site original
   useTemaFixo(evento ? temaDoProjeto(evento.proj) : temaClube);
 
-  const capa = evento?.capa_url ? urlDeImagem(evento.capa_url, 'eventos') : CAPA_PADRAO;
-
   return (
     <>
       <header className="event-detail-hero">
-        <img
-          src={capa}
-          alt={evento ? `Capa do evento ${evento.nome}` : ''}
-          className="detail-hero-img"
-          onError={(e) => {
-            if (!e.currentTarget.src.endsWith(CAPA_PADRAO)) e.currentTarget.src = CAPA_PADRAO;
-          }}
-        />
+        <img src={CAPA_PADRAO} alt="" className="detail-hero-img" />
         <Navbar ativa="eventos" />
       </header>
 
@@ -98,6 +89,7 @@ function DetalheEvento({
   const concluido = Boolean(evento.concluido);
   const hora = formatarHora(evento.hora);
   const descricao = evento.descr_g || evento.descr || 'Em breve mais informações.';
+  const capa = evento.capa_url ? urlDeImagem(evento.capa_url, 'eventos') : CAPA_PADRAO;
   const recomendacoes =
     RECOMENDACOES[evento.categoria?.toLowerCase() ?? ''] ?? RECOMENDACOES_PADRAO;
 
@@ -113,6 +105,15 @@ function DetalheEvento({
           )}
         </div>
 
+        <img
+          src={capa}
+          alt={`Capa do evento ${evento.nome}`}
+          className="detail-main-cover"
+          onError={(e) => {
+            if (!e.currentTarget.src.endsWith(CAPA_PADRAO)) e.currentTarget.src = CAPA_PADRAO;
+          }}
+        />
+
         <div className="detail-header-card">
           <h1>{evento.nome}</h1>
           <div className="detail-badges">
@@ -123,18 +124,6 @@ function DetalheEvento({
             ))}
           </div>
         </div>
-
-        {evento.capa_url && (
-          <figure className="detail-cover">
-            <img
-              src={urlDeImagem(evento.capa_url, 'eventos')}
-              alt={`Capa do evento ${evento.nome}`}
-              onError={(e) => {
-                e.currentTarget.parentElement?.setAttribute('hidden', '');
-              }}
-            />
-          </figure>
-        )}
 
         <div className="detail-content">
           <div className="info-section">

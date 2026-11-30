@@ -1,7 +1,7 @@
 import app from '../server.cjs';
 
 const ROTA_INTERNA_VALIDA =
-    /^(?:evento\/\d+(?:\/(?:membros|imagens|tags))?|membro\/\d+|imagens\/membros\/[A-Za-z0-9_-]+)$/;
+    /^(?:evento\/\d+(?:\/(?:membros|imagens|tags))?|membro\/\d+|imagens\/(?:membros|eventos)\/[A-Za-z0-9_-]+)$/;
 
 export default function handler(req, res) {
     const url = new URL(req.url, 'https://vercel.local');

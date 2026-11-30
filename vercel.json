@@ -18,6 +18,10 @@
       "destination": "/api/eventos?__cdi_path=imagens/membros/:fileId"
     },
     {
+      "source": "/api/imagens/eventos/:fileId",
+      "destination": "/api/eventos?__cdi_path=imagens/eventos/:fileId"
+    },
+    {
       "source": "/eventos",
       "destination": "/index.html"
     },

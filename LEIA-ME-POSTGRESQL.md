@@ -19,7 +19,7 @@ erDiagram
 - Oito tabelas, uma view `eventos_api` para manter o formato de resposta React. `proj` e `categoria` são códigos de domínio, não IDs artificiais. `categoria` é opcional. Códigos da UI: `apresentacao`, `oficina`, `terca`, `Ensaio`; projetos `cdi`, `lab`, `-`.
 - Datas DATE e horas TIME(0); datas serializadas pela view no formato YYYY-MM-DD. Booleanos PostgreSQL são compatíveis com os tipos do frontend. Entrada TEXT porque a UI admite texto livre, e matrícula TEXT porque é identificador. Não foi adicionada classificação indicativa, ausente do schema atual.
 - A capa é opcional e referencia `imagens.id`; URL única permite compartilhar imagem entre capa e galeria. `membros.foto_url` mantém referências existentes e guarda a rota do backend para novas fotos do Drive; fotos locais existentes podem ser transferidas pelo script de migração. `evento_tag` permite várias tags por evento. Excluir eventos remove seus vínculos. A API de membros avisa antes de remover um membro vinculado e, após confirmação, exclui apenas os vínculos do membro; os eventos permanecem.
-- O CRUD administrativo de membros valida e converte as fotos enviadas para WebP. Na Vercel, elas são armazenadas em uma pasta privada do Google Drive; o backend transmite as imagens aos visitantes sem tornar os arquivos públicos no Drive. Localmente, sem credenciais do Drive, o comportamento anterior de armazenamento em `UPLOADS_DIR` é mantido. A matrícula não é retornada nas APIs públicas. O usuário local do Docker é proprietário/superusuário do cluster: antes de produção, criar papel de aplicação separado com privilégios mínimos, configurar TLS e backups. Não usar as senhas de exemplo em produção.
+- O CRUD administrativo de membros e a edição de eventos validam e convertem as imagens enviadas para WebP. Na Vercel, fotos de membros e capas de evento ficam em uma pasta privada do Google Drive; o backend transmite as imagens aos visitantes somente enquanto referenciadas no banco, sem tornar os arquivos públicos no Drive. Localmente, sem credenciais do Drive, os arquivos ficam em `UPLOADS_DIR/membros` e `UPLOADS_DIR/eventos`. A matrícula não é retornada nas APIs públicas. O usuário local do Docker é proprietário/superusuário do cluster: antes de produção, criar papel de aplicação separado com privilégios mínimos, configurar TLS e backups. Não usar as senhas de exemplo em produção.
 
 ## 1. Preparação (PowerShell, na raiz do projeto)
 
@@ -107,7 +107,7 @@ O frontend continua sendo o build estático do Vite. A Function `api/[...path].j
 
 ### Uploads privados no Google Drive
 
-Os arquivos permanecem privados no Meu Drive. O site os exibe por uma rota pública do backend, limitada às imagens ainda referenciadas por membros no banco; portanto, visitantes podem ver essas fotos, mas não recebem acesso direto ao Drive.
+Os arquivos permanecem privados no Meu Drive. O site os exibe por rotas públicas do backend, limitadas às imagens ainda referenciadas por membros ou usadas como capa de evento no banco; portanto, visitantes podem ver essas imagens, mas não recebem acesso direto ao Drive. Na edição de um evento, selecione um arquivo JPEG, PNG ou WebP de até 5 MB para substituir a capa; se nenhum arquivo for escolhido, a capa atual é mantida. O arquivo é enviado e otimizado ao salvar as alterações.
 
 1. No [Google Cloud Console](https://console.cloud.google.com/), crie ou selecione um projeto e ative **Google Drive API**.
 2. Configure a tela de consentimento OAuth como **External**, informe os dados exigidos pelo Google e crie um cliente OAuth do tipo **Web application**. Adicione exatamente `http://localhost:3333/oauth2callback` como URI de redirecionamento autorizado. Se o app ficar em modo **Testing**, adicione sua própria conta em **Test users**.
@@ -125,7 +125,7 @@ node database/scripts/test_api.cjs
 
 Teste automático da API: autorização, login, CRUD de eventos, formato data/hora, tags, relacionamento de membro, capa/galeria, privacidade, rollback, exclusão em cascata e logout. A execução cria registros temporários; execute apenas em desenvolvimento, nunca em produção.
 
-Depois, valide no navegador: Início, Eventos, Sobre, detalhe, login admin, cadastrar evento, editar capa, incluir duas tags, selecionar membro, excluir evento temporário. Não use dados reais como teste de escrita.
+Depois, valide no navegador: Início, Eventos, Sobre, detalhe, login admin, cadastrar evento, editar a capa por envio de arquivo, incluir duas tags, selecionar membro, excluir evento temporário. Não use dados reais como teste de escrita.
 
 ## 7. Git, backup e pendências
 

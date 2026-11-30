@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import OrganizacaoEvento from '../components/evento-detalhe/OrganizacaoEvento';
@@ -136,8 +136,16 @@ function FormularioEvento({
   const [form, setForm] = useState(inicial);
   const [novaTag, setNovaTag] = useState('');
   const [novaImagem, setNovaImagem] = useState('');
+  const [arquivoCapa, setArquivoCapa] = useState<File | null>(null);
+  const [previaCapa, setPreviaCapa] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const previaCapaRef = useRef<string | null>(null);
+  const campoArquivoCapaRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => {
+    if (previaCapaRef.current) URL.revokeObjectURL(previaCapaRef.current);
+  }, []);
 
   const { membros: membrosAtivos, carregando: carregandoMembros } = useMembros();
 
@@ -152,6 +160,14 @@ function FormularioEvento({
 
   function alterar<K extends keyof Formulario>(campo: K, valor: Formulario[K]) {
     setForm((atual) => ({ ...atual, [campo]: valor }));
+  }
+
+  function selecionarArquivoCapa(arquivo: File | null) {
+    if (previaCapaRef.current) URL.revokeObjectURL(previaCapaRef.current);
+    const previa = arquivo ? URL.createObjectURL(arquivo) : null;
+    previaCapaRef.current = previa;
+    setPreviaCapa(previa);
+    setArquivoCapa(arquivo);
   }
 
   function adicionarTag() {
@@ -183,17 +199,29 @@ function FormularioEvento({
     setSalvando(true);
     setErro('');
     try {
+      const dadosEvento = {
+        ...form,
+        hora: form.hora ? `${form.hora}:00` : '',
+        membros: form.membros.map(Number),
+      };
+      const opcoes: RequestInit = { method: 'PUT' };
+      if (arquivoCapa) {
+        const dados = new FormData();
+        dados.append('evento', JSON.stringify(dadosEvento));
+        dados.append('capa', arquivoCapa);
+        opcoes.body = dados;
+      } else {
+        opcoes.headers = { 'Content-Type': 'application/json' };
+        opcoes.body = JSON.stringify(dadosEvento);
+      }
       const resposta = await fetch(`/api/evento/${encodeURIComponent(id)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          hora: form.hora ? `${form.hora}:00` : '',
-          membros: form.membros.map(Number),
-        }),
+        ...opcoes,
       });
       const json = await resposta.json().catch(() => ({}));
-      if (!resposta.ok) throw new Error(json.error || json.message || `HTTP ${resposta.status}`);
+      if (!resposta.ok) {
+        const mensagem = json.error || json.message || `HTTP ${resposta.status}`;
+        throw new Error([mensagem, json.aviso].filter(Boolean).join(' '));
+      }
       navigate(`/evento/${id}`);
     } catch (err) {
       setErro(`Não foi possível salvar: ${err instanceof Error ? err.message : err}`);
@@ -201,21 +229,13 @@ function FormularioEvento({
     }
   }
 
-  const capa = form.capa_url.trim() || CAPA_PADRAO;
+  const capa = previaCapa || form.capa_url.trim() || CAPA_PADRAO;
   const { rotulo } = infoCategoria(form.categoria);
 
   return (
     <>
       <header className="event-detail-hero">
-        <img
-          key={capa}
-          src={capa}
-          alt="Prévia da capa do evento"
-          className="detail-hero-img"
-          onError={(e) => {
-            if (!e.currentTarget.src.endsWith(CAPA_PADRAO)) e.currentTarget.src = CAPA_PADRAO;
-          }}
-        />
+        <img src={CAPA_PADRAO} alt="" className="detail-hero-img" />
         <Navbar ativa="eventos" />
       </header>
 
@@ -224,6 +244,16 @@ function FormularioEvento({
           <div className="back-button-wrapper">
             <Link to={`/evento/${id}`} className="back-button">← Voltar para o evento</Link>
           </div>
+
+          <img
+            key={capa}
+            src={capa}
+            alt="Prévia da capa do evento"
+            className="detail-main-cover"
+            onError={(e) => {
+              if (!e.currentTarget.src.endsWith(CAPA_PADRAO)) e.currentTarget.src = CAPA_PADRAO;
+            }}
+          />
 
           <div className="detail-header-card">
             <label className="edit-label edit-label-light" htmlFor="nome">Nome do evento</label>
@@ -401,14 +431,31 @@ function FormularioEvento({
 
           <div className="sidebar-card">
             <h3 className="sidebar-title">🖼️ Capa</h3>
-            <Campo rotulo="URL da imagem de capa (vazio = capa padrão)" htmlFor="capa_url">
+            <Campo rotulo="Enviar imagem do dispositivo" htmlFor="capa-arquivo">
               <input
-                id="capa_url"
-                value={form.capa_url}
-                placeholder="/images/tela.jpg"
-                onChange={(e) => alterar('capa_url', e.target.value)}
+                id="capa-arquivo"
+                ref={campoArquivoCapaRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => selecionarArquivoCapa(e.target.files?.[0] ?? null)}
               />
             </Campo>
+            <p className="gallery-empty">
+              JPEG, PNG ou WebP, até 5 MB. A imagem será otimizada e enviada ao salvar.
+              Sem selecionar um arquivo, a capa atual será mantida.
+            </p>
+            {arquivoCapa && (
+              <button
+                type="button"
+                className="edit-clear-upload"
+                onClick={() => {
+                  selecionarArquivoCapa(null);
+                  if (campoArquivoCapaRef.current) campoArquivoCapaRef.current.value = '';
+                }}
+              >
+                Remover arquivo selecionado
+              </button>
+            )}
           </div>
 
           <div className="sidebar-card">

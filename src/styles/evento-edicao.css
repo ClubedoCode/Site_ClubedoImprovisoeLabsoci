@@ -215,6 +215,20 @@
   color: var(--orange);
 }
 
+.edit-clear-upload {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-light);
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.edit-clear-upload:hover {
+  color: var(--orange);
+}
+
 .edit-error {
   background: #fdecea;
   color: #b3261e;
