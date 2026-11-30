@@ -48,27 +48,32 @@ app.use('/api', async (req, res, next) => {
     }
 });
 
-const uploadImagem = multer({
-    storage: multer.memoryStorage(),
-    limits: {
-        fileSize: 5 * 1024 * 1024,
-        files: 1,
-        fields: 5,
-        fieldNameSize: 100,
-        fieldSize: 256 * 1024,
-    },
-    fileFilter(req, file, callback) {
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
-            callback(new Error('Envie uma imagem JPEG, PNG ou WebP.'));
-            return;
-        }
-        callback(null, true);
-    },
-});
+function criarUploadImagem(fileSize) {
+    return multer({
+        storage: multer.memoryStorage(),
+        limits: {
+            fileSize,
+            files: 1,
+            fields: 5,
+            fieldNameSize: 100,
+            fieldSize: 256 * 1024,
+        },
+        fileFilter(req, file, callback) {
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+                callback(new Error('Envie uma imagem JPEG, PNG ou WebP.'));
+                return;
+            }
+            callback(null, true);
+        },
+    });
+}
 
-function receberImagem(campo) {
+const uploadImagem = criarUploadImagem(5 * 1024 * 1024);
+const uploadImagemGaleria = criarUploadImagem(4 * 1024 * 1024);
+
+function receberImagem(campo, uploader = uploadImagem) {
     return (req, res, next) => {
-        uploadImagem.single(campo)(req, res, (err) => {
+        uploader.single(campo)(req, res, (err) => {
             if (!err) return next();
             const status = err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE'
                 ? 413
@@ -615,6 +620,44 @@ app.get('/api/evento/:id/imagens', (req, res) => {
     if (!id) return res.status(400).json({ error: 'ID inválido' });
     return listar(res, `SELECT i.id,i.url FROM imagens i JOIN evento_imagem ei ON ei.imagem_id=i.id
         WHERE ei.evento_id=$1 ORDER BY i.id`, [id]);
+});
+app.post('/api/evento/:id/imagens', exigirAdmin, receberImagem('imagem', uploadImagemGaleria), async (req, res) => {
+    const id = idValido(req.params.id);
+    if (!id) return res.status(400).json({ error: 'ID inválido' });
+    if (!req.file) return res.status(400).json({ error: 'Selecione uma imagem para a galeria.' });
+
+    let imagemNova;
+    try {
+        imagemNova = await armazenarImagem(req.file, 'eventos');
+        const adicionada = await emTransacao(async (cliente) => {
+            const evento = await cliente.query('SELECT id FROM eventos WHERE id=$1 FOR UPDATE', [id]);
+            if (!evento.rowCount) return null;
+            const imagemId = await obterImagem(cliente, imagemNova.url);
+            await cliente.query(
+                `INSERT INTO evento_imagem(evento_id, imagem_id) VALUES($1, $2)
+                 ON CONFLICT(evento_id, imagem_id) DO NOTHING`,
+                [id, imagemId]
+            );
+            return { id: imagemId, url: imagemNova.url };
+        });
+        if (!adicionada) {
+            const aviso = await avisoSeFalharDescarte(imagemNova);
+            return res.status(404).json({
+                message: 'Evento não encontrado',
+                ...(aviso ? { aviso } : {}),
+            });
+        }
+        return res.status(201).json({ message: 'sucesso', data: adicionada });
+    } catch (err) {
+        const aviso = await avisoSeFalharDescarte(imagemNova);
+        if (err.status) {
+            return res.status(err.status).json({
+                error: err.message,
+                ...(aviso ? { aviso } : {}),
+            });
+        }
+        return falha(res, err, aviso);
+    }
 });
 app.get('/api/evento/:id/tags', (req, res) => {
     const id = idValido(req.params.id);

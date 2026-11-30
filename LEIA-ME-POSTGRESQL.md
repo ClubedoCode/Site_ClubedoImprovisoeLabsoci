@@ -107,7 +107,7 @@ O frontend continua sendo o build estático do Vite. A Function `api/[...path].j
 
 ### Uploads privados no Google Drive
 
-Os arquivos permanecem privados no Meu Drive. O site os exibe por rotas públicas do backend, limitadas às imagens ainda referenciadas por membros ou usadas como capa de evento no banco; portanto, visitantes podem ver essas imagens, mas não recebem acesso direto ao Drive. Na edição de um evento, selecione um arquivo JPEG, PNG ou WebP de até 5 MB para substituir a capa; se nenhum arquivo for escolhido, a capa atual é mantida. O arquivo é enviado e otimizado ao salvar as alterações.
+Os arquivos permanecem privados no Meu Drive. O site os exibe por rotas públicas do backend, limitadas às imagens ainda referenciadas por membros ou usadas em eventos no banco; portanto, visitantes podem ver essas imagens, mas não recebem acesso direto ao Drive. Na edição de um evento, selecione um arquivo JPEG, PNG ou WebP de até 5 MB para substituir a capa e até 10 novas fotos JPEG, PNG ou WebP de até 4 MB cada por salvamento para a galeria. A capa e as alterações do evento são salvas juntas; as fotos da galeria são enviadas uma a uma depois de salvar os dados, para respeitar o limite de tamanho das requisições serverless. Se nenhum arquivo de capa for escolhido, a capa atual é mantida.
 
 1. No [Google Cloud Console](https://console.cloud.google.com/), crie ou selecione um projeto e ative **Google Drive API**.
 2. Configure a tela de consentimento OAuth como **External**, informe os dados exigidos pelo Google e crie um cliente OAuth do tipo **Web application**. Adicione exatamente `http://localhost:3333/oauth2callback` como URI de redirecionamento autorizado. Se o app ficar em modo **Testing**, adicione sua própria conta em **Test users**.
@@ -125,7 +125,7 @@ node database/scripts/test_api.cjs
 
 Teste automático da API: autorização, login, CRUD de eventos, formato data/hora, tags, relacionamento de membro, capa/galeria, privacidade, rollback, exclusão em cascata e logout. A execução cria registros temporários; execute apenas em desenvolvimento, nunca em produção.
 
-Depois, valide no navegador: Início, Eventos, Sobre, detalhe, login admin, cadastrar evento, editar a capa por envio de arquivo, incluir duas tags, selecionar membro, excluir evento temporário. Não use dados reais como teste de escrita.
+Depois, valide no navegador: Início, Eventos, Sobre, detalhe, login admin, cadastrar evento, editar a capa e adicionar fotos à galeria por envio de arquivos, incluir duas tags, selecionar membro, excluir evento temporário. Não use dados reais como teste de escrita.
 
 ## 7. Git, backup e pendências
 

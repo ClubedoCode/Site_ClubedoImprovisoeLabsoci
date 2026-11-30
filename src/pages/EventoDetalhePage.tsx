@@ -167,12 +167,17 @@ function DetalheEvento({
             </div>
           )}
 
-          {(concluido || imagens.length > 0) && <GaleriaEvento imagens={imagens} />}
         </div>
       </article>
 
       <aside className="detail-sidebar">
         <OrganizacaoEvento proj={evento.proj} />
+
+        {(concluido || imagens.length > 0) && (
+          <div className="sidebar-card detail-gallery-sidebar">
+            <GaleriaEvento imagens={imagens} />
+          </div>
+        )}
 
         {!concluido && (
           <div className="sidebar-card">

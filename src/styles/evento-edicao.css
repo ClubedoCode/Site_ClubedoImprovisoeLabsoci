@@ -143,6 +143,18 @@
   color: white;
 }
 
+.edit-remove:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.gallery-selected-count {
+  margin: 0;
+  color: var(--text-light);
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+}
+
 /* Campo + botão "Adicionar" */
 .edit-add {
   display: flex;

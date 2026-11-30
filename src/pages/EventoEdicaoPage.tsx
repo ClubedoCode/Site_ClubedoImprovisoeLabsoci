@@ -14,6 +14,14 @@ import '../styles/evento-detalhe.css';
 import '../styles/evento-edicao.css';
 
 const CAPA_PADRAO = '/images/tela.jpg';
+const MAX_FOTOS_GALERIA = 10;
+const MAX_TAMANHO_FOTO_GALERIA = 4 * 1024 * 1024;
+const TIPOS_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
+
+interface ArquivoGaleria {
+  arquivo: File;
+  previa: string;
+}
 
 const PROJETOS = [
   { valor: 'cdi', rotulo: 'Clube do Improviso' },
@@ -135,16 +143,18 @@ function FormularioEvento({
   const navigate = useNavigate();
   const [form, setForm] = useState(inicial);
   const [novaTag, setNovaTag] = useState('');
-  const [novaImagem, setNovaImagem] = useState('');
   const [arquivoCapa, setArquivoCapa] = useState<File | null>(null);
   const [previaCapa, setPreviaCapa] = useState<string | null>(null);
+  const [arquivosGaleria, setArquivosGaleria] = useState<ArquivoGaleria[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const previaCapaRef = useRef<string | null>(null);
   const campoArquivoCapaRef = useRef<HTMLInputElement>(null);
+  const previasGaleriaRef = useRef(new Set<string>());
 
   useEffect(() => () => {
     if (previaCapaRef.current) URL.revokeObjectURL(previaCapaRef.current);
+    previasGaleriaRef.current.forEach((previa) => URL.revokeObjectURL(previa));
   }, []);
 
   const { membros: membrosAtivos, carregando: carregandoMembros } = useMembros();
@@ -170,16 +180,39 @@ function FormularioEvento({
     setArquivoCapa(arquivo);
   }
 
+  function selecionarArquivosGaleria(arquivos: FileList | null) {
+    const selecionados = Array.from(arquivos ?? []);
+    if (arquivosGaleria.length + selecionados.length > MAX_FOTOS_GALERIA) {
+      setErro(`Selecione no máximo ${MAX_FOTOS_GALERIA} fotos por vez.`);
+      return;
+    }
+    const invalido = selecionados.find((arquivo) =>
+      !TIPOS_IMAGEM.includes(arquivo.type) || arquivo.size > MAX_TAMANHO_FOTO_GALERIA
+    );
+    if (invalido) {
+      setErro('Use imagens JPEG, PNG ou WebP de até 4 MB cada.');
+      return;
+    }
+
+    const novas = selecionados.map((arquivo) => {
+      const previa = URL.createObjectURL(arquivo);
+      previasGaleriaRef.current.add(previa);
+      return { arquivo, previa };
+    });
+    setErro('');
+    setArquivosGaleria((atuais) => [...atuais, ...novas]);
+  }
+
+  function removerArquivoGaleria(previa: string) {
+    URL.revokeObjectURL(previa);
+    previasGaleriaRef.current.delete(previa);
+    setArquivosGaleria((atuais) => atuais.filter((item) => item.previa !== previa));
+  }
+
   function adicionarTag() {
     const tag = novaTag.trim().replace(/^#/, '');
     if (tag && !form.tags.includes(tag)) alterar('tags', [...form.tags, tag]);
     setNovaTag('');
-  }
-
-  function adicionarImagem() {
-    const url = novaImagem.trim();
-    if (url && !form.imagens.includes(url)) alterar('imagens', [...form.imagens, url]);
-    setNovaImagem('');
   }
 
   function alternarMembro(membroId: string) {
@@ -198,6 +231,7 @@ function FormularioEvento({
 
     setSalvando(true);
     setErro('');
+    let eventoSalvo = false;
     try {
       const dadosEvento = {
         ...form,
@@ -222,9 +256,43 @@ function FormularioEvento({
         const mensagem = json.error || json.message || `HTTP ${resposta.status}`;
         throw new Error([mensagem, json.aviso].filter(Boolean).join(' '));
       }
+      eventoSalvo = true;
+
+      if (arquivoCapa && typeof json.data?.capa_url === 'string') {
+        alterar('capa_url', json.data.capa_url);
+        selecionarArquivoCapa(null);
+        if (campoArquivoCapaRef.current) campoArquivoCapaRef.current.value = '';
+      }
+
+      for (const item of arquivosGaleria) {
+        const dados = new FormData();
+        dados.append('imagem', item.arquivo);
+        const envio = await fetch(`/api/evento/${encodeURIComponent(id)}/imagens`, {
+          method: 'POST',
+          body: dados,
+        });
+        const resultado = await envio.json().catch(() => ({}));
+        if (!envio.ok) {
+          const mensagem = resultado.error || resultado.message || `HTTP ${envio.status}`;
+          throw new Error([mensagem, resultado.aviso].filter(Boolean).join(' '));
+        }
+        const url = resultado.data?.url;
+        if (typeof url !== 'string') {
+          throw new Error('O servidor não retornou a referência da imagem enviada.');
+        }
+        setForm((atual) => ({
+          ...atual,
+          imagens: atual.imagens.includes(url) ? atual.imagens : [...atual.imagens, url],
+        }));
+        removerArquivoGaleria(item.previa);
+      }
+
       navigate(`/evento/${id}`);
     } catch (err) {
-      setErro(`Não foi possível salvar: ${err instanceof Error ? err.message : err}`);
+      const detalhe = err instanceof Error ? err.message : String(err);
+      setErro(eventoSalvo
+        ? `Evento salvo, mas não foi possível enviar todas as fotos da galeria: ${detalhe}`
+        : `Não foi possível salvar: ${detalhe}`);
       setSalvando(false);
     }
   }
@@ -472,18 +540,49 @@ function FormularioEvento({
                     className="edit-remove"
                     aria-label="Remover foto"
                     onClick={() => alterar('imagens', form.imagens.filter((i) => i !== url))}
+                    disabled={salvando}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              {arquivosGaleria.map(({ arquivo, previa }) => (
+                <div className="detail-gallery-item edit-gallery-item" key={previa}>
+                  <img src={previa} alt={`Prévia de ${arquivo.name}`} />
+                  <button
+                    type="button"
+                    className="edit-remove"
+                    aria-label={`Remover ${arquivo.name} da seleção`}
+                    onClick={() => removerArquivoGaleria(previa)}
+                    disabled={salvando}
                   >
                     ✕
                   </button>
                 </div>
               ))}
             </div>
-            <AdicionarItem
-              valor={novaImagem}
-              placeholder="URL ou nome do arquivo"
-              aoMudar={setNovaImagem}
-              aoAdicionar={adicionarImagem}
-            />
+            <Campo rotulo="Selecionar fotos do dispositivo" htmlFor="galeria-arquivos">
+              <input
+                id="galeria-arquivos"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                disabled={salvando}
+                onChange={(e) => {
+                  selecionarArquivosGaleria(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </Campo>
+            <p className="gallery-empty">
+              JPEG, PNG ou WebP, até 4 MB cada. Selecione até {MAX_FOTOS_GALERIA} fotos por salvamento;
+              elas serão enviadas ao salvar o evento.
+            </p>
+            {arquivosGaleria.length > 0 && (
+              <p className="gallery-selected-count" aria-live="polite">
+                {arquivosGaleria.length} foto(s) selecionada(s)
+              </p>
+            )}
           </div>
 
           <div className="sidebar-card edit-actions">

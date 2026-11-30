@@ -254,6 +254,16 @@
   gap: 28px;
 }
 
+.detail-gallery-sidebar .info-section {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.detail-gallery-sidebar .section-title {
+  font-size: 18px;
+}
+
 .sidebar-card {
   background: white;
   border-radius: 24px;
