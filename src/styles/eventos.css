@@ -334,18 +334,6 @@
   margin: 8px 0 12px;
 }
 
-.event-location-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--orange);
-  border-bottom: 1px dashed var(--orange);
-  cursor: default;
-}
-
 /* ===== Paginação ===== */
 .pagination {
   display: flex;

@@ -29,7 +29,6 @@ export default function CartaoEvento({ evento }: { evento: Evento }) {
           <span className={classe}>{rotulo}</span>
         </div>
         <p className="event-description">{evento.descr ?? ''}</p>
-        <div className="event-location-link">Ver local no mapa • Aberto ao público</div>
       </div>
     </Link>
   );
