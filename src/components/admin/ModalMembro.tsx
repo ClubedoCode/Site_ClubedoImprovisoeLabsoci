@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Membro } from '../../types/evento';
+import { comprimirImagem, DIMENSOES_FOTO_MEMBRO } from '../../utils/comprimirImagem';
 import { aoFalharImagem, urlDeImagem } from '../../utils/imagens';
 import Modal from './Modal';
 
@@ -64,7 +65,9 @@ export default function ModalMembro({ membro, aoFechar, aoSalvar }: Props) {
       dados.append('funcao', form.funcao);
       dados.append('foto_url', removerFoto ? '' : form.foto_url);
       dados.append('ativo', String(form.ativo));
-      if (arquivo) dados.append('foto', arquivo);
+      if (arquivo) {
+        dados.append('foto', await comprimirImagem(arquivo, DIMENSOES_FOTO_MEMBRO));
+      }
       if (removerFoto && !arquivo) dados.append('remover_foto', 'true');
 
       const resposta = await fetch(
@@ -119,10 +122,10 @@ export default function ModalMembro({ membro, aoFechar, aoSalvar }: Props) {
 
         <div className="form-group member-photo-field">
           <label htmlFor="membro-arquivo">
-            Enviar foto (JPEG, PNG ou WebP; máximo 5 MB)
+            Enviar foto (JPEG, PNG ou WebP)
           </label>
           <p className="form-hint">
-            A imagem é otimizada e convertida para WebP automaticamente.
+            A imagem é redimensionada e compactada antes do envio.
           </p>
           <input
             id="membro-arquivo"
