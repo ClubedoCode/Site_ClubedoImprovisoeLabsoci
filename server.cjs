@@ -228,14 +228,20 @@ async function armazenarImagem(arquivo, tipo, evento) {
         const dimensoes = tipo === 'eventos'
             ? { width: 1600, height: 900 }
             : { width: 800, height: 800 };
-        buffer = await sharp(arquivo.buffer, {
-            failOn: 'error',
-            limitInputPixels: 25_000_000,
-        })
-            .rotate()
-            .resize({ ...dimensoes, fit: 'inside', withoutEnlargement: true })
-            .webp({ quality: 82 })
-            .toBuffer();
+        const jaOtimizada = metadata.format === 'webp' &&
+            metadata.width <= dimensoes.width &&
+            metadata.height <= dimensoes.height &&
+            (!metadata.orientation || metadata.orientation === 1);
+        buffer = jaOtimizada
+            ? arquivo.buffer
+            : await sharp(arquivo.buffer, {
+                failOn: 'error',
+                limitInputPixels: 25_000_000,
+            })
+                .rotate()
+                .resize({ ...dimensoes, fit: 'inside', withoutEnlargement: true })
+                .webp({ quality: 82 })
+                .toBuffer();
     } catch (erro) {
         if (erro.status) throw erro;
         throw erroHttp(400, 'Não foi possível processar a imagem enviada.');

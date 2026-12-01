@@ -1,6 +1,7 @@
 const FORMATOS_ACEITOS = ['image/jpeg', 'image/png', 'image/webp'];
-const QUALIDADES = [0.82, 0.72, 0.62, 0.52, 0.42];
+const QUALIDADES = [0.92, 0.88, 0.84, 0.8, 0.76, 0.72];
 const TAMANHO_MAXIMO_PADRAO = 3.5 * 1024 * 1024;
+const FATOR_REDUCAO_DIMENSOES = 0.9;
 
 export const DIMENSOES_FOTO_MEMBRO = { larguraMaxima: 800, alturaMaxima: 800 };
 export const DIMENSOES_FOTO_EVENTO = { larguraMaxima: 1600, alturaMaxima: 900 };
@@ -78,8 +79,8 @@ export async function comprimirImagem(
         }
       }
 
-      largura = Math.max(1, Math.floor(largura * 0.8));
-      altura = Math.max(1, Math.floor(altura * 0.8));
+      largura = Math.max(1, Math.floor(largura * FATOR_REDUCAO_DIMENSOES));
+      altura = Math.max(1, Math.floor(altura * FATOR_REDUCAO_DIMENSOES));
     }
 
     throw new Error('Não foi possível reduzir a imagem o suficiente para enviá-la.');
