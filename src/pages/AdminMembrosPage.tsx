@@ -8,6 +8,7 @@ import Paginacao from '../components/eventos/Paginacao';
 import { temaClube } from '../config/temas';
 import { useAdmin } from '../context/AdminContext';
 import { useTemaFixo } from '../context/TemaContext';
+import { fundoHero, useImagemHero } from '../hooks/useImagemHero';
 import type { Membro } from '../types/evento';
 import '../styles/eventos.css';
 import '../styles/admin.css';
@@ -39,6 +40,7 @@ export default function AdminMembrosPage() {
 function PainelMembros({ verificando }: { verificando: boolean }) {
   useTemaFixo(temaClube);
   const { usuario } = useAdmin();
+  const imagemHero = useImagemHero();
   const [membros, setMembros] = useState<Membro[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -123,7 +125,7 @@ function PainelMembros({ verificando }: { verificando: boolean }) {
 
   return (
     <>
-      <header className="agenda-hero admin-hero">
+      <header className="agenda-hero admin-hero" style={{ backgroundImage: fundoHero(imagemHero) }}>
         <Navbar ativa="admin-membros" />
         <p className="admin-hero-subtitle">
           Painel de Controle{usuario ? ` · Olá, ${usuario}` : ''}

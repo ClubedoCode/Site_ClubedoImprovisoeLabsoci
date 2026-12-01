@@ -3,6 +3,7 @@ import Navbar from '../components/Navbar';
 import CartaoEvento from '../components/eventos/CartaoEvento';
 import CartaoEventoPassado from '../components/eventos/CartaoEventoPassado';
 import Paginacao from '../components/eventos/Paginacao';
+import { fundoHero, useImagemHero } from '../hooks/useImagemHero';
 import { useEventos } from '../hooks/useEventos';
 import { eventosFuturos, eventosPassados, filtrarPorNome } from '../utils/eventos';
 import '../styles/eventos.css';
@@ -12,6 +13,7 @@ type Visao = 'proximos' | 'anteriores';
 const POR_PAGINA: Record<Visao, number> = { proximos: 4, anteriores: 8 };
 
 export default function EventosPage() {
+  const imagemHero = useImagemHero();
   const { eventos, carregando, erro } = useEventos();
 
   const [visao, setVisao] = useState<Visao>('proximos');
@@ -46,7 +48,7 @@ export default function EventosPage() {
 
   return (
     <>
-      <header className="agenda-hero">
+      <header className="agenda-hero" style={{ backgroundImage: fundoHero(imagemHero) }}>
         <Navbar ativa="eventos" />
         <h1>AGENDA DO IMPROVISO</h1>
         <p>

@@ -1,22 +1,18 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTema } from '../context/TemaContext';
+import { fundoHero, useImagemHero } from '../hooks/useImagemHero';
 import Navbar from './Navbar';
-
-const IMAGENS_HERO = ['tela.jpg', 'tela2.jpg', 'tela3.jpg', 'tela4.jpg'];
 
 export default function Hero() {
   const tema = useTema();
-  const [imagem] = useState(
-    () => IMAGENS_HERO[Math.floor(Math.random() * IMAGENS_HERO.length)]
-  );
+  const imagem = useImagemHero();
 
   return (
     <header
       className="hero"
       id="inicio"
       style={{
-        backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.58)), url("/images/${imagem}")`,
+        backgroundImage: fundoHero(imagem),
       }}
     >
       <div className="overlay" />

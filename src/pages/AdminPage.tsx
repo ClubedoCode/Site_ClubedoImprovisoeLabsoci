@@ -8,6 +8,7 @@ import ModalExcluirEvento from '../components/admin/ModalExcluirEvento';
 import { temaClube } from '../config/temas';
 import { useAdmin } from '../context/AdminContext';
 import { useTemaFixo } from '../context/TemaContext';
+import { fundoHero, useImagemHero } from '../hooks/useImagemHero';
 import { useEventos } from '../hooks/useEventos';
 import { useMembros } from '../hooks/useMembros';
 import type { Evento } from '../types/evento';
@@ -39,6 +40,7 @@ export default function AdminPage() {
 function Painel({ verificando }: { verificando: boolean }) {
   useTemaFixo(temaClube);
   const { usuario } = useAdmin();
+  const imagemHero = useImagemHero();
   const { eventos: carregados, carregando, erro } = useEventos();
   const { membros } = useMembros();
 
@@ -83,7 +85,7 @@ function Painel({ verificando }: { verificando: boolean }) {
 
   return (
     <>
-      <header className="agenda-hero admin-hero">
+      <header className="agenda-hero admin-hero" style={{ backgroundImage: fundoHero(imagemHero) }}>
         <Navbar ativa="admin" />
         <p className="admin-hero-subtitle">
           Painel de Controle{usuario ? ` · Olá, ${usuario}` : ''}

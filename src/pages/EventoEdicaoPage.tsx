@@ -5,6 +5,7 @@ import OrganizacaoEvento from '../components/evento-detalhe/OrganizacaoEvento';
 import { temaClube, temaDoProjeto } from '../config/temas';
 import { useAdmin } from '../context/AdminContext';
 import { useTemaFixo } from '../context/TemaContext';
+import { useImagemHero } from '../hooks/useImagemHero';
 import { useEventoDetalhe } from '../hooks/useEventoDetalhe';
 import { useMembros } from '../hooks/useMembros';
 import type { Evento, Imagem, Membro } from '../types/evento';
@@ -72,6 +73,7 @@ function formularioInicial(
 
 export default function EventoEdicaoPage() {
   const { id = '' } = useParams();
+  const imagemHero = useImagemHero();
   const { admin, carregando: verificandoAdmin } = useAdmin();
   const { carregando, status, evento, membros, imagens, tags } = useEventoDetalhe(id);
 
@@ -84,7 +86,7 @@ export default function EventoEdicaoPage() {
 
   if (carregando || verificandoAdmin) {
     return (
-      <Moldura>
+      <Moldura imagemHero={imagemHero}>
         <main className="detail-status">
           <p>Carregando evento...</p>
         </main>
@@ -94,7 +96,7 @@ export default function EventoEdicaoPage() {
 
   if (status !== 'ok' || !evento) {
     return (
-      <Moldura>
+      <Moldura imagemHero={imagemHero}>
         <main className="detail-status">
           <p>
             {status === 'nao-encontrado'
@@ -113,17 +115,18 @@ export default function EventoEdicaoPage() {
       id={id}
       inicial={formularioInicial(evento, membros, imagens, tags)}
       membrosDoEvento={membros}
+      imagemHero={imagemHero}
     />
   );
 }
 
 /** Hero sem capa, usado enquanto carrega ou quando dá erro. */
-function Moldura({ children }: { children: ReactNode }) {
+function Moldura({ children, imagemHero }: { children: ReactNode; imagemHero: string }) {
   useTemaFixo(temaClube);
   return (
     <>
       <header className="event-detail-hero">
-        <img src={CAPA_PADRAO} alt="" className="detail-hero-img" />
+        <img src={imagemHero} alt="" className="detail-hero-img" />
         <Navbar ativa="eventos" />
       </header>
       {children}
@@ -135,10 +138,12 @@ function FormularioEvento({
   id,
   inicial,
   membrosDoEvento,
+  imagemHero,
 }: {
   id: string;
   inicial: Formulario;
   membrosDoEvento: Membro[];
+  imagemHero: string;
 }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(inicial);
@@ -303,7 +308,7 @@ function FormularioEvento({
   return (
     <>
       <header className="event-detail-hero">
-        <img src={CAPA_PADRAO} alt="" className="detail-hero-img" />
+        <img src={imagemHero} alt="" className="detail-hero-img" />
         <Navbar ativa="eventos" />
       </header>
 
