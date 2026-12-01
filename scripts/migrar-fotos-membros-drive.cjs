@@ -31,7 +31,7 @@ async function migrar() {
         }
 
         const buffer = await fs.readFile(path.join(pastaUploads, nome));
-        const fileId = await driveFotos.enviarFoto(buffer, nome);
+        const fileId = await driveFotos.enviarFoto(buffer, nome, { tipo: 'membros' });
         const urlNova = `/api/imagens/membros/${fileId}`;
         try {
             const atualizada = await pool.query(

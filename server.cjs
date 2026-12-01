@@ -212,7 +212,7 @@ function erroHttp(status, mensagem) {
     return erro;
 }
 
-async function armazenarImagem(arquivo, tipo) {
+async function armazenarImagem(arquivo, tipo, evento) {
     let buffer;
     let metadata;
     try {
@@ -252,7 +252,7 @@ async function armazenarImagem(arquivo, tipo) {
     if (driveSolicitado) {
         let fileId;
         try {
-            fileId = await driveFotos.enviarFoto(buffer, nomeArquivo);
+            fileId = await driveFotos.enviarFoto(buffer, nomeArquivo, { tipo, evento });
         } catch (erro) {
             console.error('Falha ao armazenar imagem no Google Drive:', erro.code || erro.name);
             throw erroHttp(502, 'Não foi possível enviar a imagem para o Google Drive.');
@@ -628,7 +628,12 @@ app.post('/api/evento/:id/imagens', exigirAdmin, receberImagem('imagem', uploadI
 
     let imagemNova;
     try {
-        imagemNova = await armazenarImagem(req.file, 'eventos');
+        const { rows: eventos } = await pool.query(
+            'SELECT nome, data::text AS data FROM eventos WHERE id=$1',
+            [id]
+        );
+        if (!eventos.length) return res.status(404).json({ message: 'Evento não encontrado' });
+        imagemNova = await armazenarImagem(req.file, 'eventos', eventos[0]);
         const adicionada = await emTransacao(async (cliente) => {
             const evento = await cliente.query('SELECT id FROM eventos WHERE id=$1 FOR UPDATE', [id]);
             if (!evento.rowCount) return null;
@@ -722,7 +727,10 @@ app.put('/api/evento/:id', exigirAdmin, receberCapaEvento, async (req,res) => {
     let capaNova;
     try {
         if (req.file) {
-            capaNova = await armazenarImagem(req.file, 'eventos');
+            capaNova = await armazenarImagem(req.file, 'eventos', {
+                nome: evento.campos[0],
+                data: evento.campos[1],
+            });
             evento.capa = capaNova.url;
         }
         const atualizado=await emTransacao(async cliente => {
