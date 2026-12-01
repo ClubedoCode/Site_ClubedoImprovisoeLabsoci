@@ -2,15 +2,17 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { temaClube } from '../config/temas';
 import { useTemaFixo } from '../context/TemaContext';
+import { useImagemHero } from '../hooks/useImagemHero';
 import '../styles/evento-detalhe.css';
 
 export default function NotFoundPage() {
   useTemaFixo(temaClube);
+  const imagemHero = useImagemHero();
 
   return (
     <>
       <header className="event-detail-hero">
-        <img src="/images/tela.jpg" alt="" className="detail-hero-img" />
+        <img src={imagemHero} alt="" className="detail-hero-img" />
         <Navbar />
       </header>
 

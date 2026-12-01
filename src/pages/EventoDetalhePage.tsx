@@ -6,6 +6,7 @@ import GaleriaEvento from '../components/evento-detalhe/GaleriaEvento';
 import { temaClube, temaDoProjeto } from '../config/temas';
 import { useAdmin } from '../context/AdminContext';
 import { useTemaFixo } from '../context/TemaContext';
+import { useImagemHero } from '../hooks/useImagemHero';
 import { useEventoDetalhe } from '../hooks/useEventoDetalhe';
 import { infoCategoria } from '../utils/eventos';
 import { urlDeImagem } from '../utils/imagens';
@@ -35,6 +36,7 @@ const RECOMENDACOES_PADRAO = [
 
 export default function EventoDetalhePage() {
   const { id = '' } = useParams();
+  const imagemHero = useImagemHero();
   const { carregando, status, evento, membros, imagens, tags } = useEventoDetalhe(id);
 
   // Enquanto carrega, usa o tema padrão (laranja), como no site original
@@ -43,7 +45,7 @@ export default function EventoDetalhePage() {
   return (
     <>
       <header className="event-detail-hero">
-        <img src={CAPA_PADRAO} alt="" className="detail-hero-img" />
+        <img src={imagemHero} alt="" className="detail-hero-img" />
         <Navbar ativa="eventos" />
       </header>
 

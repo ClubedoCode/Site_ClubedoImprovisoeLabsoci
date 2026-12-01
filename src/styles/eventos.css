@@ -5,7 +5,9 @@
   text-align: center;
   color: var(--white);
   background-color: var(--text-light);
-  background-image: url('/images/tela.jpg');
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.58)),
+    url('/images/tela.jpg');
   background-size: cover;
   background-position: center;
 }
@@ -82,6 +84,7 @@
 
 .search-input {
   flex: 1;
+  min-width: 0;
   padding: 12px 20px;
   border-radius: 50px;
   border: 1px solid #ddd;

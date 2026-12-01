@@ -1,5 +1,6 @@
 import Navbar from '../components/Navbar';
 import Equipe from '../components/sobre/Equipe';
+import { fundoHero, useImagemHero } from '../hooks/useImagemHero';
 import '../styles/sobre.css';
 
 const PILARES = [
@@ -24,9 +25,11 @@ const PILARES = [
 ];
 
 export default function SobrePage() {
+  const imagemHero = useImagemHero();
+
   return (
     <>
-      <header className="sobre-hero">
+      <header className="sobre-hero" style={{ backgroundImage: fundoHero(imagemHero) }}>
         <Navbar ativa="sobre" />
         <h1>🎭 Sobre o Clube do Improviso</h1>
         <p>Expressão, criatividade e conexão através do improviso teatral na UFC Russas</p>

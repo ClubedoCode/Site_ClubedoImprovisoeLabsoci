@@ -6,7 +6,7 @@
   color: var(--white);
   background-color: var(--text-light);
   background-image:
-    linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
+    linear-gradient(rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0.58)),
     url('/images/tela.jpg');
   background-size: cover;
   background-position: center;

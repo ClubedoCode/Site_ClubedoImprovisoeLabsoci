@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import { temaClube } from '../config/temas';
 import { useAdmin } from '../context/AdminContext';
 import { useTemaFixo } from '../context/TemaContext';
+import { useImagemHero } from '../hooks/useImagemHero';
 import '../styles/evento-detalhe.css';
 import '../styles/login.css';
 
@@ -14,6 +15,7 @@ function destinoSeguro(voltar: string | null): string {
 
 export default function LoginPage() {
   useTemaFixo(temaClube);
+  const imagemHero = useImagemHero();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const destino = destinoSeguro(params.get('voltar'));
@@ -43,7 +45,7 @@ export default function LoginPage() {
   return (
     <>
       <header className="event-detail-hero">
-        <img src="/images/tela.jpg" alt="" className="detail-hero-img" />
+        <img src={imagemHero} alt="" className="detail-hero-img" />
         <Navbar />
       </header>
 
