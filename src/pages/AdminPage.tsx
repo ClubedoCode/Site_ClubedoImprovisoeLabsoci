@@ -39,7 +39,6 @@ export default function AdminPage() {
 
 function Painel({ verificando }: { verificando: boolean }) {
   useTemaFixo(temaClube);
-  const { usuario } = useAdmin();
   const imagemHero = useImagemHero();
   const { eventos: carregados, carregando, erro } = useEventos();
   const { membros } = useMembros();
@@ -88,7 +87,7 @@ function Painel({ verificando }: { verificando: boolean }) {
       <header className="agenda-hero admin-hero" style={{ backgroundImage: fundoHero(imagemHero) }}>
         <Navbar ativa="admin" />
         <p className="admin-hero-subtitle">
-          Painel de Controle{usuario ? ` · Olá, ${usuario}` : ''}
+          Painel de Controle
         </p>
         <h1>Gerenciamento de Eventos</h1>
         <p>

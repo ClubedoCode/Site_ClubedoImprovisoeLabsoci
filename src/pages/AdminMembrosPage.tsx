@@ -39,7 +39,6 @@ export default function AdminMembrosPage() {
 
 function PainelMembros({ verificando }: { verificando: boolean }) {
   useTemaFixo(temaClube);
-  const { usuario } = useAdmin();
   const imagemHero = useImagemHero();
   const [membros, setMembros] = useState<Membro[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -128,7 +127,7 @@ function PainelMembros({ verificando }: { verificando: boolean }) {
       <header className="agenda-hero admin-hero" style={{ backgroundImage: fundoHero(imagemHero) }}>
         <Navbar ativa="admin-membros" />
         <p className="admin-hero-subtitle">
-          Painel de Controle{usuario ? ` · Olá, ${usuario}` : ''}
+          Painel de Controle
         </p>
         <h1>Gerenciamento de Membros</h1>
         <p>Cadastre, edite, ative ou remova membros da equipe do site.</p>
