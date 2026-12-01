@@ -10,13 +10,13 @@ import { useEventoDetalhe } from '../hooks/useEventoDetalhe';
 import { useMembros } from '../hooks/useMembros';
 import type { Evento, Imagem, Membro } from '../types/evento';
 import { CATEGORIAS, infoCategoria } from '../utils/eventos';
+import { comprimirImagem, DIMENSOES_FOTO_EVENTO } from '../utils/comprimirImagem';
 import { aoFalharImagem, urlDeImagem } from '../utils/imagens';
 import '../styles/evento-detalhe.css';
 import '../styles/evento-edicao.css';
 
 const CAPA_PADRAO = '/images/tela.jpg';
 const MAX_FOTOS_GALERIA = 10;
-const MAX_TAMANHO_FOTO_GALERIA = 4 * 1024 * 1024;
 const TIPOS_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface ArquivoGaleria {
@@ -191,11 +191,9 @@ function FormularioEvento({
       setErro(`Selecione no máximo ${MAX_FOTOS_GALERIA} fotos por vez.`);
       return;
     }
-    const invalido = selecionados.find((arquivo) =>
-      !TIPOS_IMAGEM.includes(arquivo.type) || arquivo.size > MAX_TAMANHO_FOTO_GALERIA
-    );
+    const invalido = selecionados.find((arquivo) => !TIPOS_IMAGEM.includes(arquivo.type));
     if (invalido) {
-      setErro('Use imagens JPEG, PNG ou WebP de até 4 MB cada.');
+      setErro('Use imagens JPEG, PNG ou WebP.');
       return;
     }
 
@@ -247,7 +245,7 @@ function FormularioEvento({
       if (arquivoCapa) {
         const dados = new FormData();
         dados.append('evento', JSON.stringify(dadosEvento));
-        dados.append('capa', arquivoCapa);
+        dados.append('capa', await comprimirImagem(arquivoCapa, DIMENSOES_FOTO_EVENTO));
         opcoes.body = dados;
       } else {
         opcoes.headers = { 'Content-Type': 'application/json' };
@@ -271,7 +269,10 @@ function FormularioEvento({
 
       for (const item of arquivosGaleria) {
         const dados = new FormData();
-        dados.append('imagem', item.arquivo);
+        dados.append(
+          'imagem',
+          await comprimirImagem(item.arquivo, DIMENSOES_FOTO_EVENTO)
+        );
         const envio = await fetch(`/api/evento/${encodeURIComponent(id)}/imagens`, {
           method: 'POST',
           body: dados,
@@ -514,7 +515,7 @@ function FormularioEvento({
               />
             </Campo>
             <p className="gallery-empty">
-              JPEG, PNG ou WebP, até 5 MB. A imagem será otimizada e enviada ao salvar.
+              JPEG, PNG ou WebP. A imagem será redimensionada e compactada ao salvar.
               Sem selecionar um arquivo, a capa atual será mantida.
             </p>
             {arquivoCapa && (
@@ -580,8 +581,8 @@ function FormularioEvento({
               />
             </Campo>
             <p className="gallery-empty">
-              JPEG, PNG ou WebP, até 4 MB cada. Selecione até {MAX_FOTOS_GALERIA} fotos por salvamento;
-              elas serão enviadas ao salvar o evento.
+              JPEG, PNG ou WebP. Selecione até {MAX_FOTOS_GALERIA} fotos por salvamento;
+              elas serão redimensionadas e compactadas ao salvar.
             </p>
             {arquivosGaleria.length > 0 && (
               <p className="gallery-selected-count" aria-live="polite">
